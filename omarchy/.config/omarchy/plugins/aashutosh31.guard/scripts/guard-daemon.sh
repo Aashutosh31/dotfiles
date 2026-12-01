@@ -14,6 +14,8 @@
 
 set -uo pipefail
 export LC_ALL=C
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+source "$SCRIPT_DIR/agent-identity.sh"
 umask 077
 
 MODE=full
@@ -138,43 +140,16 @@ fi
 # Agents: AI tooling and background dev processes
 # ---------------------------------------------------------------------------
 agent_tsv=$(
-  # One grep over every cmdline finds the candidates, so a 5 second poll does
-  # not fork a process for each row of ps output.
-  agent_pids=" "
-  while IFS= read -r file; do
-    pid=${file#/proc/}
-    pid=${pid%/cmdline}
-    [[ $pid =~ ^[0-9]+$ ]] && agent_pids+="$pid "
-  done < <(grep -laE 'claude|codex|opencode|gemini|ollama' /proc/[0-9]*/cmdline 2>/dev/null)
-
-  shopt -s nocasematch
   ps -eo pid=,pcpu=,pmem=,rss=,etimes=,comm= --sort=-pcpu 2>/dev/null |
     head -n 300 |
     while read -r pid pcpu pmem rss etimes comm; do
       [[ $pid =~ ^[0-9]+$ ]] || continue
-      # A shell, terminal, editor, or pager that merely mentions an agent is
-      # not the agent. Killing one of those would close the user's session.
-      case $comm in
-        zsh | bash | fish | sh | dash | ksh | tcsh | nu | \
-          ghostty | kitty | alacritty | foot | wezterm | tmux | screen | \
-          vim | nvim | vi | less | more | grep | rg | code | codium | ssh | sshd)
-          continue
-          ;;
-      esac
+      identity_record=$(guard_agent_identity "$pid") || continue
+      IFS=$'\t' read -r match start_time identity <<<"$identity_record"
 
-      if [[ " $agent_pids " != *" $pid "* && ! $comm =~ (claude|codex|opencode|gemini|ollama) ]]; then
-        continue
-      fi
-
-      cmdline=$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null)
-      if [[ "$comm $cmdline" =~ (claude|codex|opencode|gemini|ollama) ]]; then
-        match=${BASH_REMATCH[1],,}
-      else
-        continue
-      fi
-
-      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-        "$pid" "$pcpu" "$pmem" "$rss" "$etimes" "$match" "$(printf '%s' "$comm" | sanitize 40)"
+      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+        "$pid" "$pcpu" "$pmem" "$rss" "$etimes" "$match" \
+        "$(printf '%s' "$comm" | sanitize 40)" "$start_time" "$identity"
     done | head -n 20
 )
 
@@ -183,7 +158,8 @@ agents_json=$(printf '%s\n' "$agent_tsv" | jq -Rn \
   --argjson long "$LONG_SECONDS" '
   [inputs | select(length > 0) | split("\t") |
    {pid:(.[0]|tonumber), cpu:(.[1]|tonumber), memPercent:(.[2]|tonumber),
-    rssKb:(.[3]|tonumber), seconds:(.[4]|tonumber), match:.[5], command:.[6]} |
+     rssKb:(.[3]|tonumber), seconds:(.[4]|tonumber), match:.[5], command:.[6],
+     startTime:.[7], identity:.[8]} |
    . + {highCpu:(.cpu > $high), longRunning:(.seconds > $long)}]' 2>/dev/null) ||
   agents_json='[]'
 [[ -n $agents_json ]] || agents_json='[]'

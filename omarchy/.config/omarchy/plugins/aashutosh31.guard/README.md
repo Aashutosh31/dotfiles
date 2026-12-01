@@ -21,6 +21,11 @@ security signals, hardware health, and a short CPU/RAM flight recorder.
 Unavailable commands and restricted sources are shown as unavailable; Guard
 does not invoke `sudo` or ask for credentials.
 
+Agent detection uses executable and argument-position contracts rather than
+searching arbitrary command-line text. Termination asks for confirmation,
+sends `SIGTERM`, and waits up to five seconds. If the same validated process
+is still running, a separate confirmation is required before `SIGKILL`.
+
 ## Install
 
 Once this plugin has been accepted into the Omarchy plugin marketplace, install
@@ -55,8 +60,9 @@ omarchy plugin remove aashutosh31.guard
 - `scripts/guard-daemon.sh` emits one bounded JSON snapshot. Security data and
   SMART probes are cached; private host addresses and MACs are redacted, and
   process command lines are not included in the JSON.
-- `scripts/guard-kill.sh` accepts only a numeric PID and rechecks ownership,
-  process identity, and the recognized-agent keyword before sending SIGKILL.
+- `scripts/guard-kill.sh` requires the displayed PID, agent, process start time,
+  and identity digest; it revalidates ownership and identity before signaling.
+  It sends SIGTERM first and only sends SIGKILL after a separate confirmation.
 - The plugin never invokes `sudo`, reads no API credentials intentionally, and
   does not send data over the network.
 

@@ -62,6 +62,9 @@ class DaemonTests(unittest.TestCase):
             self.assertIsInstance(agent["pid"], int)
             self.assertIsInstance(agent["cpu"], (int, float))
             self.assertIsInstance(agent["command"], str)
+            self.assertIn(agent["match"], {"claude", "codex", "opencode", "gemini", "ollama"})
+            self.assertIsInstance(agent["startTime"], str)
+            self.assertRegex(agent["identity"], r"^[0-9a-f]{64}$")
             self.assertIn("highCpu", agent)
             self.assertIn("longRunning", agent)
 
@@ -114,20 +117,40 @@ class KillTests(unittest.TestCase):
 
     def test_rejects_bad_pid(self):
         for bad in ("abc", "0", "1", "-5", "999999999"):
-            code, payload = self.run_kill(bad)
+            code, payload = self.run_kill(bad, "codex", "1", "0" * 64)
             self.assertNotEqual(code, 0, bad)
             self.assertFalse(payload["ok"], bad)
 
     def test_rejects_non_agent_process(self):
         sleeper = subprocess.Popen(["sleep", "30"])
         try:
-            code, payload = self.run_kill(str(sleeper.pid))
+            code, payload = self.run_kill(str(sleeper.pid), "codex", "1", "0" * 64)
             self.assertNotEqual(code, 0)
             self.assertFalse(payload["ok"])
             self.assertIsNone(sleeper.poll())
         finally:
             sleeper.terminate()
             sleeper.wait(timeout=5)
+
+    def test_command_line_substring_is_not_agent_identity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / "codex-report.py"
+            fake.write_text("import time; time.sleep(30)\n", encoding="utf-8")
+            process = subprocess.Popen(["python3", str(fake)])
+            try:
+                check = subprocess.run(
+                    ["bash", "-c", 'source "$1"; guard_agent_identity "$2"',
+                     "_", str(ROOT / "scripts" / "agent-identity.sh"), str(process.pid)],
+                    capture_output=True, text=True, timeout=5,
+                )
+                self.assertNotEqual(check.returncode, 0)
+                code, payload = self.run_kill(str(process.pid), "codex", "1", "0" * 64)
+                self.assertNotEqual(code, 0)
+                self.assertFalse(payload["ok"])
+                self.assertIsNone(process.poll())
+            finally:
+                process.terminate()
+                process.wait(timeout=5)
 
 
 if __name__ == "__main__":

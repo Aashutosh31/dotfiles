@@ -15,7 +15,11 @@ Item {
   property string fontFamily: Style.font.family
   property var agents: []
 
-  signal terminateRequested(int pid)
+  signal terminateRequested(var record)
+  signal escalationRequested(var record)
+  signal escalationDismissed()
+  property var escalationRecord: null
+  property var selectedRecord: null
 
   Column {
     id: header
@@ -138,7 +142,10 @@ Item {
           accent: root.urgent
           fontSize: Style.font.caption
           bordered: true
-          onClicked: root.terminateRequested(Number(modelData.pid))
+          onClicked: {
+            root.selectedRecord = modelData
+            terminateConfirm.opened = true
+          }
         }
       }
     }
@@ -154,6 +161,43 @@ Item {
       font.pixelSize: Style.font.bodySmall
       wrapMode: Text.Wrap
       textFormat: Text.PlainText
+    }
+  }
+
+  ConfirmDialog {
+    id: terminateConfirm
+    anchors.fill: parent
+    opened: false
+    z: 20
+    message: root.selectedRecord
+      ? "Send SIGTERM to " + String(root.selectedRecord.match) + " (PID "
+        + String(root.selectedRecord.pid) + ", " + String(root.selectedRecord.command)
+        + ")? The process identity will be rechecked before signaling."
+      : ""
+    confirmText: "Send SIGTERM"
+    onCanceled: opened = false
+    onConfirmed: {
+      opened = false
+      if (root.selectedRecord) root.terminateRequested(root.selectedRecord)
+    }
+  }
+
+  ConfirmDialog {
+    id: escalationConfirm
+    anchors.fill: parent
+    opened: !!root.escalationRecord
+    z: 21
+    message: root.escalationRecord
+      ? "SIGTERM did not stop " + String(root.escalationRecord.match)
+        + " (PID " + String(root.escalationRecord.pid) + "). Send SIGKILL?"
+        + " This cannot be undone; unsaved work may be lost."
+      : ""
+    confirmText: "Send SIGKILL"
+    onCanceled: root.escalationDismissed()
+    onConfirmed: {
+      var record = root.escalationRecord
+      root.escalationDismissed()
+      if (record) root.escalationRequested(record)
     }
   }
 }

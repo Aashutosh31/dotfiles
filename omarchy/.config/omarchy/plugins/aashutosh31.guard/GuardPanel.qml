@@ -13,7 +13,18 @@ PopupCard {
   property var snapshot: ({})
   property int tab: 0
 
-  signal terminateRequested(int pid)
+  signal terminateRequested(var record)
+  signal escalationRequested(var record)
+  property var escalationRecord: null
+
+  function offerEscalation(pid) {
+    for (var i = 0; i < agentList.length; i++) {
+      if (Number(agentList[i].pid) === Number(pid)) {
+        escalationRecord = agentList[i]
+        return
+      }
+    }
+  }
   signal refreshRequested()
 
   readonly property var agentList: snapshot.agents && snapshot.agents.list ? snapshot.agents.list : []
@@ -196,7 +207,10 @@ PopupCard {
         urgent: root.urgentColor
         fontFamily: root.fontFamily
         agents: root.agentList
-        onTerminateRequested: function(pid) { root.terminateRequested(pid) }
+        onTerminateRequested: function(record) { root.terminateRequested(record) }
+        onEscalationRequested: function(record) { root.escalationRequested(record) }
+        escalationRecord: root.escalationRecord
+        onEscalationDismissed: root.escalationRecord = null
       }
 
       SecurityTab {

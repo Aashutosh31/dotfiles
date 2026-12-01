@@ -93,14 +93,14 @@ BarWidget {
     return "'" + String(value).replace(/'/g, "'\\''") + "'"
   }
 
-  function killAgent(pid) {
-    var n = Number(pid)
-    if (!isFinite(n) || n <= 1 || Math.floor(n) !== n) return
-    if (!root.bar) return
-    // bar.run() takes a shell command string; the path is single-quoted and
-    // the PID is a validated integer. guard-kill.sh re-validates both.
-    root.bar.run("bash " + shellQuote(killPath) + " " + n)
-    killRefresh.restart()
+  function killAgent(record, escalate) {
+    if (!record || !root.bar) return
+    var mode = escalate ? "--escalate" : ""
+    var args = ["bash", killPath, String(record.pid), String(record.match),
+      String(record.startTime), String(record.identity)]
+    if (mode) args.push(mode)
+    killProc.command = args
+    killProc.running = true
   }
 
   ShellIpc {
@@ -122,6 +122,23 @@ BarWidget {
     repeat: true
     triggeredOnStart: true
     onTriggered: root.refresh()
+  }
+
+  Process {
+    id: killProc
+    command: []
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        try {
+          var result = JSON.parse(String(text || ""))
+          if (result.state === "needs-escalation")
+            panel.offerEscalation(result.pid)
+          else
+            killRefresh.restart()
+        } catch (e) { killRefresh.restart() }
+      }
+    }
   }
 
   Timer {
@@ -167,7 +184,8 @@ BarWidget {
     owner: root
     open: root.popupOpen
     snapshot: root.snapshot
-    onTerminateRequested: function(pid) { root.killAgent(pid) }
+    onTerminateRequested: function(record) { root.killAgent(record, false) }
+    onEscalationRequested: function(record) { root.killAgent(record, true) }
     onRefreshRequested: {
       root.refresh()
       root.refreshSmart()

@@ -1,91 +1,99 @@
 #!/usr/bin/env bash
-# Omarchy Guard — guarded kill for audited agent processes.
+# Guarded, two-stage stop for processes accepted by agent-identity.sh.
 #
-# The panel never passes a free-form command to a shell. It calls this script
-# with a PID, and the script refuses anything that is not a live process owned
-# by the current user whose command line still matches a known agent keyword.
+#   guard-kill.sh <pid> <agent> <start-time> <identity-digest> [--escalate]
 #
-#   guard-kill.sh <pid>
-#
-# Prints {"ok":true,"pid":N} on success or {"ok":false,"error":"..."} on
-# refusal. Exit 0 on kill, 1 on refusal, 2 on usage errors.
+# The default sends SIGTERM and waits at most five seconds. It never escalates
+# on its own. --escalate is a separate explicit SIGKILL request.
 
 set -uo pipefail
 export LC_ALL=C
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+source "$SCRIPT_DIR/agent-identity.sh"
+
+reply() {
+  jq -cn --arg state "$1" --arg error "${2:-}" \
+    --arg agent "${agent:-}" --arg pid "${pid:-0}" \
+    '{ok:($state != "refused"),state:$state,pid:($pid|try tonumber catch 0),agent:$agent,error:($error|select(length>0))}'
+}
 
 refuse() {
-  printf '{"ok":false,"error":"%s"}\n' "$1"
+  reply refused "$1"
   exit 1
 }
 
-if (($# != 1)); then
-  printf '{"ok":false,"error":"usage: guard-kill.sh <pid>"}\n'
+if (($# < 4 || $# > 5)); then
+  printf '{"ok":false,"state":"refused","error":"usage: guard-kill.sh <pid> <agent> <start-time> <identity-digest> [--escalate]}\n'
   exit 2
 fi
 
 pid=$1
-if [[ ! $pid =~ ^[0-9]+$ ]]; then
-  refuse "PID must be numeric"
-fi
-if ((pid <= 1)); then
-  refuse "refusing to kill PID $pid"
-fi
-if ((pid == $$)); then
-  refuse "refusing to kill the guard helper"
-fi
-if [[ ! -d /proc/$pid ]]; then
-  refuse "process $pid is not running"
-fi
-if [[ $(stat -c %u "/proc/$pid" 2>/dev/null) != $EUID ]]; then
-  refuse "process $pid belongs to another user"
-fi
+agent=$2
+expected_start=$3
+expected_identity=$4
+mode=${5:-term}
 
-cmdline=$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | tr -d '\000-\037')
-comm=$(cat "/proc/$pid/comm" 2>/dev/null | tr -d '\000-\037')
+[[ $pid =~ ^[0-9]{1,7}$ ]] || refuse "PID must be a bounded decimal integer"
+pid=$((10#$pid))
+((pid > 1)) || refuse "refusing to target PID 1 or the system idle task"
+[[ $pid != "$$" ]] || refuse "refusing to target the guard helper"
+[[ $agent =~ ^(claude|codex|opencode|gemini|ollama)$ ]] || refuse "unrecognized agent id"
+[[ $expected_start =~ ^[0-9]+$ ]] || refuse "invalid process start-time"
+[[ $expected_identity =~ ^[0-9a-f]{64}$ ]] || refuse "invalid identity token"
+[[ $mode == term || $mode == --escalate ]] || refuse "invalid stop mode"
 
-# A shell, terminal, editor, or pager that mentions an agent is not the agent.
-case $comm in
-  zsh | bash | fish | sh | dash | ksh | tcsh | nu | \
-    ghostty | kitty | alacritty | foot | wezterm | tmux | screen | \
-    vim | nvim | vi | less | more | grep | rg | code | codium | ssh | sshd)
-    refuse "process $pid is a shell or UI host, not an agent"
-    ;;
-esac
+validate_target() {
+  local owner current
+  [[ -d /proc/$pid ]] || return 1
+  owner=$(stat -c %u "/proc/$pid" 2>/dev/null) || return 1
+  [[ $owner == "$EUID" ]] || return 1
+  current=$(guard_agent_identity "$pid") || return 1
+  local current_agent current_start current_identity
+  IFS=$'\t' read -r current_agent current_start current_identity <<<"$current"
+  [[ $current_agent == "$agent" &&
+    $current_start == "$expected_start" &&
+    $current_identity == "$expected_identity" ]]
+}
 
-if ! grep -qiE '(^|[^a-z])(claude|codex|opencode|gemini|ollama)([^a-z]|$)' <<<"$comm $cmdline"; then
-  refuse "process $pid is not a recognised agent"
-fi
+# Check once before the wait/decision and again immediately before signaling.
+validate_target || refuse "target no longer matches the displayed agent identity"
 
-# Guard against PID reuse between validation and kill.
-starttime_before=$(sed 's/.*) //' "/proc/$pid/stat" 2>/dev/null | awk '{print $20}')
-[[ -n $starttime_before ]] || refuse "could not read process $pid state"
+if [[ $mode == term ]]; then
+  validate_target || refuse "target identity changed before SIGTERM"
+  kill -TERM "$pid" 2>/dev/null || refuse "could not send SIGTERM"
 
-# Recheck the identity immediately before signalling to narrow the PID-reuse
-# window. Nothing from the process is interpreted as shell syntax.
-[[ -d /proc/$pid ]] || refuse "process $pid is no longer running"
-[[ $(stat -c %u "/proc/$pid" 2>/dev/null) == "$EUID" ]] ||
-  refuse "process $pid belongs to another user"
-starttime_now=$(sed 's/.*) //' "/proc/$pid/stat" 2>/dev/null | awk '{print $20}')
-[[ $starttime_now == "$starttime_before" ]] || refuse "process $pid changed before it could be killed"
-cmdline_now=$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | tr -d '\000-\037')
-comm_now=$(cat "/proc/$pid/comm" 2>/dev/null | tr -d '\000-\037')
-case $comm_now in
-  zsh | bash | fish | sh | dash | ksh | tcsh | nu | \
-    ghostty | kitty | alacritty | foot | wezterm | tmux | screen | \
-    vim | nvim | vi | less | more | grep | rg | code | codium | ssh | sshd)
-    refuse "process $pid changed to a shell or UI host"
-    ;;
-esac
-grep -qiE '(^|[^a-z])(claude|codex|opencode|gemini|ollama)([^a-z]|$)' \
-  <<<"$comm_now $cmdline_now" || refuse "process $pid is no longer a recognised agent"
+  deadline=$((SECONDS + 5))
+  while ((SECONDS < deadline)); do
+    if [[ ! -d /proc/$pid ]]; then
+      reply terminated
+      exit 0
+    fi
+    validate_target || {
+      # A changed identity must never be reported as the selected process.
+      reply terminated
+      exit 0
+    }
+    sleep 0.2
+  done
 
-if ! kill -9 "$pid" 2>/dev/null; then
-  refuse "could not kill process $pid"
+  if validate_target; then
+    reply needs-escalation "SIGTERM sent; process is still running"
+  else
+    reply terminated
+  fi
+  exit 0
 fi
 
-starttime_after=$(sed 's/.*) //' "/proc/$pid/stat" 2>/dev/null | awk '{print $20}')
-if [[ -n $starttime_after && $starttime_after != "$starttime_before" ]]; then
-  refuse "process $pid changed before it could be killed"
-fi
+# SIGKILL is only reached through a separate UI confirmation and explicit
+# --escalate invocation; identity, owner, PID start-time and digest are checked
+# again right before the signal.
+validate_target || refuse "target identity changed before SIGKILL"
+kill -KILL "$pid" 2>/dev/null || refuse "could not send SIGKILL"
 
-printf '{"ok":true,"pid":%s}\n' "$pid"
+deadline=$((SECONDS + 2))
+while ((SECONDS < deadline)); do
+  [[ -d /proc/$pid ]] || { reply killed; exit 0; }
+  validate_target || { reply killed; exit 0; }
+  sleep 0.1
+done
+reply kill-unconfirmed "SIGKILL sent but the process has not exited yet"
