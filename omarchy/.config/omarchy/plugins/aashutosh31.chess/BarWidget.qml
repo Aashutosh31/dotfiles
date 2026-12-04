@@ -6,11 +6,9 @@ import qs.Commons as Commons
 import qs.Ui
 import "chesslib.js" as ChessLib
 
-Panel {
+BarWidget {
   id: root
   moduleName: "aashutosh31.chess"
-  ipcTarget: "aashutosh31.chess"
-  manageIpc: false
 
   // ---- theme ----
   readonly property color surface: Commons.Color.popups.background
@@ -44,6 +42,8 @@ Panel {
   property bool flipped: false
   property string playerColor: "w"
   property int botRating: 1200
+  property bool popupOpen: false
+  readonly property bool opened: popupOpen
 
   // ---- promotion picker ----
   property bool promoting: false
@@ -59,6 +59,19 @@ Panel {
   implicitHeight: button.implicitHeight
 
   Component.onCompleted: newGame()
+
+  // The bar host routes summon/hide requests through these methods.
+  function open() {
+    popupOpen = true
+  }
+
+  function close() {
+    popupOpen = false
+  }
+
+  function toggle() {
+    popupOpen = !popupOpen
+  }
 
   // ---- lifecycle ----
   function startGame(color) {
@@ -252,6 +265,7 @@ Panel {
     bar: root.bar
     text: "\u265E"
     tooltipText: "Chess \u2014 play a " + root.botLabel + " bot"
+    active: root.opened
     onPressed: root.toggle()
   }
 
@@ -260,7 +274,7 @@ Panel {
     anchorItem: button
     owner: root
     bar: root.bar
-    open: root.opened
+    open: root.popupOpen
     centerOnBar: false
     focusTarget: panel.loadedContent
     // KeyboardPanel's content width includes its own padding and border;

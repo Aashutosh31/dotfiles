@@ -13,23 +13,16 @@ the board. The displayed strength is a tuning scale, not a measured Elo rating.
 
 ## Install
 
-From the dotfiles repository root:
+Install the plugin from its public Git repository:
 
-```sh
-mkdir -p "$HOME/.config/omarchy/plugins"
-cp -a omarchy/.config/omarchy/plugins/aashutosh31.chess \
-  "$HOME/.config/omarchy/plugins/"
-omarchy plugin validate "$HOME/.config/omarchy/plugins/aashutosh31.chess"
-omarchy bar put aashutosh31.chess --section right
+```bash
+omarchy plugin add https://github.com/Aashutosh31/omarchy-chess.git --enable
 ```
 
-The tracked `shell.json` also enables it when the dotfiles configuration is
-installed.
-
-After the plugin has a dedicated public repository, install with:
+Choose a bar location when prompted. To remove it:
 
 ```sh
-omarchy plugin add <plugin-repository-url> --enable
+omarchy plugin remove aashutosh31.chess
 ```
 
 ## Privacy
@@ -54,12 +47,6 @@ legal destination. **New**, **Undo**, and **Flip** control the current game.
 ```sh
 omarchy plugin validate .
 qmllint -I "$OMARCHY_PATH/shell" ./*.qml
-```
-
-Remove it with:
-
-```sh
-omarchy plugin remove aashutosh31.chess
 ```
 
 ## License
