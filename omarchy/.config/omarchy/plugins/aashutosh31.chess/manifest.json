@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "aashutosh31.chess",
+  "name": "Chess Bot",
+  "version": "1.0.0",
+  "author": "aashutosh31",
+  "license": "MIT AND BSD-2-Clause",
+  "description": "Play local chess against a configurable bot in a compact Omarchy bar panel.",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Chess Bot",
+    "description": "A playable 8×8 chessboard with White/Black sides and adjustable local bot strength.",
+    "category": "Fun",
+    "aliases": ["chess", "chesscom", "chess.com"],
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
