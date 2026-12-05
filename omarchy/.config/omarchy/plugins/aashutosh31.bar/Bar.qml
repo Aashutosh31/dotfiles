@@ -993,6 +993,40 @@ Item {
     }
   }
 
+  // Vendored from Omarchy 4.5's Ui/ScreenMoveRemap.qml, which 4.6 removed.
+  // Hyprland leaves an already-mapped layer surface at its old global position
+  // when its monitor moves within the layout; pulse `remapping` when the
+  // screen's origin moves so the owning window re-places the surface. Keep a
+  // copy here because this bar is a fork of an older engine.
+  component ScreenMoveRemap: Item {
+    id: remapRoot
+
+    required property var window
+    readonly property var screen: window ? window.screen : null
+
+    property bool remapping: false
+
+    visible: false
+
+    Timer {
+      id: settleTimer
+      interval: 200
+      onTriggered: remapRoot.remapping = true
+    }
+
+    Timer {
+      interval: 50
+      running: remapRoot.remapping
+      onTriggered: remapRoot.remapping = false
+    }
+
+    Connections {
+      target: remapRoot.screen
+      function onXChanged() { settleTimer.restart() }
+      function onYChanged() { settleTimer.restart() }
+    }
+  }
+
   component BarPanel: PanelWindow {
     id: barWindow
 
