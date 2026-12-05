@@ -136,12 +136,12 @@ tmux · VS Code · yazi · zellij · zsh
 This repository includes personal extensions created for **Aashutosh31's own
 Omarchy setup**. They are not part of the original Omarchy distribution.
 
-### `aashutosh31.bar` — Astra Islands
+### `aashutosh31.bar` — atmospheric bar
 
 The personal bar clone keeps Omarchy's bar engine and interactions, with a
-Wallhaven-tuned three-island glass aesthetic: menu/workspace tabs on the left,
-an editorial clock and media in the center, and system controls on the right.
-The separate backplates leave wallpaper visible between each group.
+Wallhaven-tuned atmospheric surface: one inset, rounded glass slab tinted deep
+indigo, with a soft lilac edge and highlight. It tracks the theme's bar colors
+and hosts every stock bar widget.
 
 The layout uses two companion widgets:
 
