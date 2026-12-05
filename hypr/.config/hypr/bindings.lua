@@ -51,11 +51,11 @@ o.bind("SUPER + SHIFT + RETURN",
 
 o.bind("SUPER + SHIFT + F",
   "File manager",
-  "uwsm-app -- nautilus --new-window")
+  "omarchy-launch-files")
 
 o.bind("SUPER + SHIFT + ALT + F",
   "File manager (cwd)",
-  'uwsm-app -- nautilus --new-window "$(omarchy-cmd-terminal-cwd)"')
+  "omarchy-launch-files-cwd")
 
 o.bind("SUPER + SHIFT + B",
   "Browser",
