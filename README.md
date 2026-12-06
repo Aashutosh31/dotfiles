@@ -341,6 +341,39 @@ Install it on any Omarchy machine with:
 omarchy plugin add https://github.com/Aashutosh31/omarchy-guard.git --enable
 ```
 
+### `aashutosh31.reviewcleaner` — Review Cleaner
+
+Review Cleaner is a review-first cleanup widget for Pacman package cache,
+system journal, Trash, and user cache. Every tab shows the paths and sizes
+before any cleanup. The **Review & Clean** action opens a second confirmation
+listing the exact candidates; nothing is deleted before confirmation.
+
+Pacman cache is report-only in v1. Journal preview is best-effort because
+`journalctl` does not provide a vacuum dry-run; confirmed cleanup runs
+`journalctl --vacuum-size=50M` without `sudo`. Trash and user-cache cleanup are
+limited to their listed entries. `~/.cache/omarchy` and
+`~/.cache/quickshell` are excluded.
+
+Source:
+
+```text
+omarchy/.config/omarchy/plugins/aashutosh31.reviewcleaner/
+```
+
+Published as a standalone MIT-licensed plugin:
+
+```text
+https://github.com/Aashutosh31/omarchy-review-cleaner
+```
+
+Preview: [Review Cleaner](https://github.com/Aashutosh31/omarchy-review-cleaner/blob/main/preview.png)
+
+Install it on any Omarchy machine with:
+
+```bash
+omarchy plugin add https://github.com/Aashutosh31/omarchy-review-cleaner.git --enable
+```
+
 ---
 
 ## 📥 Installation

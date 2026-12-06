@@ -1,0 +1,11 @@
+# Local scratch and editor artifacts
+*.bak
+*.tmp
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Backend test output
+scripts/*.json
+scripts/*.err

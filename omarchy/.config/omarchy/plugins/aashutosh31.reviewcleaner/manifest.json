@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "aashutosh31.reviewcleaner",
+  "name": "Review Cleaner",
+  "version": "1.0.0",
+  "author": "Aashutosh Bairagi",
+  "license": "MIT",
+  "description": "Reviewable disk cleanup for Pacman cache, journal, trash, and user cache.",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Review Cleaner",
+    "description": "Review exactly what would be freed before confirming cleanup.",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

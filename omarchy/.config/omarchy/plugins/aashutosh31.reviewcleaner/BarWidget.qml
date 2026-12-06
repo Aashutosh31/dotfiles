@@ -1,0 +1,740 @@
+import QtQuick
+import Quickshell.Io
+import qs.Commons
+import qs.Commons as Commons
+import qs.Ui
+
+// Review Cleaner — a review-first disk cleanup widget.
+//
+// Scans are read-only and run through the bundled backend with Process, never
+// through the bar's shell helper. Deleting only happens after the user opens
+// the confirmation list and confirms it.
+BarWidget {
+  id: root
+  moduleName: "aashutosh31.reviewcleaner"
+
+  // ---- theme ----
+  readonly property color surface: Commons.Color.popups.background
+  readonly property color foreground: Commons.Color.popups.text
+  readonly property color accent: Commons.Color.accent
+  readonly property color dim: Qt.darker(foreground, 1.6)
+  readonly property color danger: Commons.Color.urgent
+  readonly property string family: root.bar ? root.bar.fontFamily : Style.font.family
+
+  // ---- backend ----
+  readonly property string backendPath: decodeURIComponent(
+    Qt.resolvedUrl("scripts/cleaner-backend.sh").toString().replace("file://", ""))
+  readonly property var tabs: [
+    { key: "pacman", label: "Pacman Cache" },
+    { key: "journal", label: "Journal" },
+    { key: "trash", label: "Trash" },
+    { key: "cache", label: "User Cache" }
+  ]
+
+  // ---- state ----
+  property int activeTab: 0
+  readonly property string categoryKey: tabs[activeTab] ? tabs[activeTab].key : "pacman"
+  readonly property string categoryLabel: tabs[activeTab] ? tabs[activeTab].label : "Pacman Cache"
+
+  property bool popupOpen: false
+  readonly property bool opened: popupOpen
+
+  property var dataCache: ({ pacman: null, journal: null, trash: null, cache: null })
+  property var currentItems: []
+  property real currentSize: 0
+  property bool scanning: false
+  property string scanError: ""
+  property string scanCategory: ""
+  property string pendingScan: ""
+
+  property bool confirmOpen: false
+  property bool cleaning: false
+  property string cleanMessage: ""
+  property string cleanError: ""
+
+  readonly property bool canReview: !scanning && scanError === "" && currentItems.length > 0
+
+  implicitWidth: button.implicitWidth
+  implicitHeight: button.implicitHeight
+
+  // The bar host routes summon/hide requests through these methods.
+  function open() {
+    popupOpen = true
+  }
+
+  function close() {
+    if (cleaning) return
+    confirmOpen = false
+    popupOpen = false
+  }
+
+  function toggle() {
+    if (popupOpen) close()
+    else open()
+  }
+
+  function emptyCache() {
+    return { pacman: null, journal: null, trash: null, cache: null }
+  }
+
+  function cacheSet(category, value) {
+    var next = emptyCache()
+    for (var i = 0; i < tabs.length; i++) {
+      var key = tabs[i].key
+      next[key] = dataCache[key]
+    }
+    next[category] = value
+    dataCache = next
+  }
+
+  function showCategory(category) {
+    category = category || categoryKey
+    var cached = dataCache[category]
+    if (cached) {
+      currentItems = cached.items
+      currentSize = Number(cached.size_bytes) || 0
+      scanError = ""
+      scanning = false
+      return
+    }
+    currentItems = []
+    currentSize = 0
+    scanError = ""
+    startScan(category)
+  }
+
+  // Switch tabs and scan explicitly. Reading categoryKey from inside the
+  // change handler proved unreliable across QML engine versions, so the tab
+  // button names its category instead of relying on the binding.
+  function selectTab(index) {
+    activeTab = index
+    confirmOpen = false
+    cleanMessage = ""
+    cleanError = ""
+    showCategory(tabs[index].key)
+  }
+
+  function startScan(category) {
+    if (scanProcess.running) {
+      if (scanCategory !== category) pendingScan = category
+      return
+    }
+    scanCategory = category
+    scanning = true
+    scanError = ""
+    // Assign the command directly rather than through a binding: a binding
+    // can still hold the previous category when `running` flips, which made
+    // the journal tab read the pacman result.
+    scanProcess.command = ["bash", backendPath, "scan", category]
+    scanProcess.running = true
+  }
+
+  function rescan() {
+    if (scanProcess.running || cleaning) return
+    var category = categoryKey
+    cacheSet(category, null)
+    currentItems = []
+    currentSize = 0
+    scanError = ""
+    startScan(category)
+  }
+
+  function handleScan(category, exitCode, raw, stderrText) {
+    scanning = false
+
+    if (exitCode !== 0) {
+      scanError = stderrText !== "" ? stderrText : "Could not read " + category + "."
+      if (categoryKey === category) {
+        currentItems = []
+        currentSize = 0
+      }
+    } else {
+      try {
+        var parsed = JSON.parse(raw)
+        var items = []
+        if (parsed && Array.isArray(parsed.items)) {
+          for (var i = 0; i < parsed.items.length; i++) {
+            var item = parsed.items[i]
+            if (!item || typeof item.path !== "string") continue
+            var path = item.path
+            if (path.length > 4096) continue
+            items.push({ path: path, size: Math.max(0, Number(item.size) || 0) })
+          }
+        }
+        items.sort(function(a, b) { return b.size - a.size })
+        var result = {
+          size_bytes: Math.max(0, Number(parsed && parsed.size_bytes) || 0),
+          items: items
+        }
+        cacheSet(category, result)
+        if (categoryKey === category) {
+          currentItems = items
+          currentSize = result.size_bytes
+          scanError = ""
+        }
+      } catch (error) {
+        scanError = "Could not parse cleanup data."
+        if (categoryKey === category) {
+          currentItems = []
+          currentSize = 0
+        }
+      }
+    }
+
+    if (pendingScan !== "" && pendingScan !== category) {
+      var next = pendingScan
+      pendingScan = ""
+      startScan(next)
+    } else {
+      pendingScan = ""
+    }
+  }
+
+  function openConfirmation() {
+    if (!canReview || cleaning) return
+    cleanError = ""
+    cleanMessage = ""
+    confirmOpen = true
+  }
+
+  function cancelConfirmation() {
+    if (!cleaning) confirmOpen = false
+  }
+
+  function confirmCleanup() {
+    if (cleaning) return
+    if (categoryKey === "pacman") {
+      confirmOpen = false
+      cleanMessage = "Pacman cleanup is report-only in v1. No files were deleted."
+      return
+    }
+    cleaning = true
+    cleanError = ""
+    cleanMessage = ""
+    cleanProcess.command = ["bash", backendPath, "clean", categoryKey]
+    cleanProcess.running = true
+  }
+
+  function handleClean(exitCode, raw, stderrText) {
+    cleaning = false
+
+    if (exitCode !== 0) {
+      cleanError = stderrText !== "" ? stderrText : "Cleanup failed."
+      return
+    }
+
+    var freed = 0
+    try {
+      var parsed = JSON.parse(raw)
+      freed = Math.max(0, Number(parsed && parsed.size_bytes) || 0)
+    } catch (error) {
+    }
+
+    confirmOpen = false
+    cleanMessage = freed > 0
+      ? "Cleanup complete. Freed " + formatBytes(freed) + "."
+      : "Cleanup complete."
+    if (stderrText !== "") cleanMessage += " Some items could not be removed."
+
+    cacheSet(categoryKey, null)
+    currentItems = []
+    currentSize = 0
+    startScan(categoryKey)
+  }
+
+  function formatBytes(bytes) {
+    var value = Math.max(0, Number(bytes) || 0)
+    if (value < 1024) return Math.round(value) + " B"
+    var units = ["KB", "MB", "GB", "TB", "PB"]
+    var index = -1
+    do {
+      value /= 1024
+      index++
+    } while (value >= 1024 && index < units.length - 1)
+    var decimals = value >= 100 ? 0 : (value >= 10 ? 1 : 2)
+    return value.toFixed(decimals) + " " + units[index]
+  }
+
+  onPopupOpenChanged: {
+    if (!popupOpen) return
+    dataCache = emptyCache()
+    currentItems = []
+    currentSize = 0
+    scanError = ""
+    cleanMessage = ""
+    cleanError = ""
+    confirmOpen = false
+    showCategory(tabs[activeTab].key)
+  }
+
+  BarIconButton {
+    id: button
+    anchors.fill: parent
+    bar: root.bar
+    text: "󰃢"
+    tooltipText: "Review Cleaner"
+    active: root.popupOpen
+    onPressed: root.toggle()
+  }
+
+  Process {
+    id: scanProcess
+    stdout: StdioCollector {
+      id: scanOut
+      waitForEnd: true
+    }
+    stderr: StdioCollector {
+      id: scanErr
+      waitForEnd: true
+    }
+    onExited: function(exitCode) {
+      root.handleScan(root.scanCategory, exitCode, scanOut.text, scanErr.text.trim())
+    }
+  }
+
+  Process {
+    id: cleanProcess
+    stdout: StdioCollector {
+      id: cleanOut
+      waitForEnd: true
+    }
+    stderr: StdioCollector {
+      id: cleanErr
+      waitForEnd: true
+    }
+    onExited: function(exitCode) {
+      root.handleClean(exitCode, cleanOut.text, cleanErr.text.trim())
+    }
+  }
+
+  PopupCard {
+    id: popup
+    anchorItem: root
+    bar: root.bar
+    owner: root
+    open: root.popupOpen
+    contentWidth: popup.fittedContentWidth(Style.space(520))
+    contentHeight: popup.fittedContentHeight(mainColumn.implicitHeight, Style.space(620))
+
+    Item {
+      anchors.fill: parent
+
+      Column {
+        id: mainColumn
+        width: parent.width
+        spacing: Style.space(10)
+        enabled: !root.confirmOpen
+
+        Row {
+          width: parent.width
+          spacing: Style.space(10)
+
+          Column {
+            width: parent.width - refreshButton.width - Style.space(10)
+            spacing: Style.space(2)
+
+            Text {
+              text: "Review Cleaner"
+              textFormat: Text.PlainText
+              color: root.foreground
+              font.family: root.family
+              font.pixelSize: Style.font.title
+              font.bold: true
+            }
+
+            Text {
+              width: parent.width
+              text: "See exactly what would be removed before anything is deleted."
+              textFormat: Text.PlainText
+              color: root.dim
+              font.family: root.family
+              font.pixelSize: Style.font.bodySmall
+              wrapMode: Text.Wrap
+            }
+          }
+
+          Button {
+            id: refreshButton
+            text: "Refresh"
+            foreground: root.foreground
+            enabled: !root.scanning && !root.cleaning
+            onClicked: root.rescan()
+          }
+        }
+
+        PanelSeparator { foreground: root.foreground }
+
+        Row {
+          id: tabRow
+          width: parent.width
+          spacing: Style.space(4)
+
+          Repeater {
+            model: root.tabs
+            delegate: Button {
+              required property var modelData
+              required property int index
+
+              width: (tabRow.width - Style.space(4) * (root.tabs.length - 1)) / root.tabs.length
+              height: Style.space(34)
+              text: modelData.label
+              fontSize: Style.font.bodySmall
+              selected: root.activeTab === index
+              foreground: root.foreground
+              onClicked: root.selectTab(index)
+            }
+          }
+        }
+
+        Row {
+          width: parent.width
+          spacing: Style.space(8)
+
+          Text {
+            id: totalText
+            text: root.formatBytes(root.currentSize)
+            textFormat: Text.PlainText
+            color: root.accent
+            font.family: root.family
+            font.pixelSize: Style.font.title
+            font.bold: true
+          }
+
+          Text {
+            id: freedLabel
+            text: "would be freed"
+            textFormat: Text.PlainText
+            color: root.dim
+            font.family: root.family
+            font.pixelSize: Style.font.bodySmall
+            anchors.verticalCenter: totalText.verticalCenter
+          }
+
+          Item {
+            width: Math.max(0, parent.width - totalText.width - freedLabel.width - countText.width
+              - parent.spacing * 3)
+            height: 1
+          }
+
+          Text {
+            id: countText
+            text: root.currentItems.length + (root.currentItems.length === 1 ? " item" : " items")
+            textFormat: Text.PlainText
+            color: root.dim
+            font.family: root.family
+            font.pixelSize: Style.font.bodySmall
+            anchors.verticalCenter: totalText.verticalCenter
+          }
+        }
+
+        Text {
+          width: parent.width
+          visible: root.scanning
+          text: "Scanning…"
+          textFormat: Text.PlainText
+          color: root.dim
+          font.family: root.family
+          font.pixelSize: Style.font.bodySmall
+        }
+
+        Text {
+          width: parent.width
+          visible: root.scanError !== ""
+          text: root.scanError
+          textFormat: Text.PlainText
+          color: root.danger
+          font.family: root.family
+          font.pixelSize: Style.font.bodySmall
+          wrapMode: Text.Wrap
+        }
+
+        Text {
+          width: parent.width
+          visible: root.cleanMessage !== ""
+          text: root.cleanMessage
+          textFormat: Text.PlainText
+          color: root.accent
+          font.family: root.family
+          font.pixelSize: Style.font.bodySmall
+          wrapMode: Text.Wrap
+        }
+
+        Text {
+          width: parent.width
+          visible: root.cleanError !== ""
+          text: root.cleanError
+          textFormat: Text.PlainText
+          color: root.danger
+          font.family: root.family
+          font.pixelSize: Style.font.bodySmall
+          wrapMode: Text.Wrap
+        }
+
+        Item {
+          width: parent.width
+          // A tall empty list makes the card feel unfinished; keep it compact
+          // when there is nothing to show.
+          height: root.currentItems.length === 0 && !root.scanning
+            ? Style.space(56) : Style.space(230)
+
+          ListView {
+            id: itemList
+            anchors.fill: parent
+            clip: true
+            spacing: Style.space(4)
+            model: root.currentItems
+            delegate: Item {
+              required property var modelData
+
+              width: itemList.width
+              height: itemRow.implicitHeight + Style.space(6)
+
+              Row {
+                id: itemRow
+                width: parent.width
+                spacing: Style.space(8)
+
+                Text {
+                  id: pathText
+                  width: Math.max(0, parent.width - sizeText.implicitWidth - parent.spacing)
+                  text: modelData.path
+                  textFormat: Text.PlainText
+                  color: root.foreground
+                  font.family: root.family
+                  font.pixelSize: Style.font.bodySmall
+                  wrapMode: Text.WrapAnywhere
+                }
+
+                Text {
+                  id: sizeText
+                  text: root.formatBytes(modelData.size)
+                  textFormat: Text.PlainText
+                  color: root.dim
+                  font.family: root.family
+                  font.pixelSize: Style.font.caption
+                }
+              }
+            }
+          }
+
+          Text {
+            anchors.centerIn: parent
+            visible: root.currentItems.length === 0 && !root.scanning && root.scanError === ""
+            text: "Nothing to clean here."
+            textFormat: Text.PlainText
+            color: root.dim
+            font.family: root.family
+            font.pixelSize: Style.font.bodySmall
+          }
+        }
+
+        Button {
+          width: parent.width
+          height: Style.space(44)
+          text: "Review & Clean"
+          fontSize: Style.font.subtitle
+          foreground: root.accent
+          background: Util.alpha(root.accent, 0.14)
+          bordered: true
+          enabled: root.canReview && !root.cleaning
+          opacity: enabled ? 1 : 0.45
+          onClicked: root.openConfirmation()
+        }
+
+        Text {
+          width: parent.width
+          text: root.categoryKey === "pacman"
+            ? "Pacman cleanup is report-only in v1. This tab never deletes packages."
+            : root.categoryKey === "journal"
+              ? "Confirmation runs journalctl --vacuum-size=50M. journalctl has no true dry-run; the list above is the preview."
+              : root.categoryKey === "trash"
+                ? "Confirmation removes the listed items from the Trash and their .trashinfo records."
+                : "Confirmation removes the listed top-level entries under ~/.cache, except ~/.cache/omarchy and ~/.cache/quickshell."
+          textFormat: Text.PlainText
+          color: root.dim
+          font.family: root.family
+          font.pixelSize: Style.font.caption
+          wrapMode: Text.Wrap
+        }
+      }
+
+      Rectangle {
+        id: confirmOverlay
+        anchors.fill: parent
+        visible: root.confirmOpen
+        color: Util.alpha(Commons.Color.background, 0.82)
+        z: 100
+
+        MouseArea {
+          anchors.fill: parent
+          onClicked: {}
+        }
+
+        BorderSurface {
+          anchors.centerIn: parent
+          width: Math.min(parent.width - Style.space(16), Style.space(460))
+          height: Math.min(parent.height - Style.space(16),
+            modalColumn.implicitHeight + Style.space(28))
+          color: root.surface
+          borderSpec: Border.controlSpec("normal", root.foreground, root.accent)
+          radius: Style.cornerRadius
+
+          Column {
+            id: modalColumn
+            anchors.fill: parent
+            anchors.margins: Style.space(14)
+            spacing: Style.space(8)
+
+            Text {
+              text: "Confirm cleanup"
+              textFormat: Text.PlainText
+              color: root.foreground
+              font.family: root.family
+              font.pixelSize: Style.font.subtitle
+              font.bold: true
+            }
+
+            Text {
+              width: parent.width
+              text: root.categoryLabel + " · " + root.formatBytes(root.currentSize) + " · "
+                + root.currentItems.length + (root.currentItems.length === 1 ? " item" : " items")
+              textFormat: Text.PlainText
+              color: root.dim
+              font.family: root.family
+              font.pixelSize: Style.font.bodySmall
+              wrapMode: Text.Wrap
+            }
+
+            Text {
+              width: parent.width
+              visible: root.categoryKey === "pacman"
+              text: "Pacman cleanup is report-only in v1. Confirming will not delete anything."
+              textFormat: Text.PlainText
+              color: root.danger
+              font.family: root.family
+              font.pixelSize: Style.font.bodySmall
+              wrapMode: Text.Wrap
+            }
+
+            Text {
+              width: parent.width
+              visible: root.categoryKey === "journal"
+              text: "This runs journalctl --vacuum-size=50M and removes the oldest archived journal files. The system journal may require permission."
+              textFormat: Text.PlainText
+              color: root.danger
+              font.family: root.family
+              font.pixelSize: Style.font.bodySmall
+              wrapMode: Text.Wrap
+            }
+
+            Text {
+              width: parent.width
+              visible: root.categoryKey === "trash"
+              text: "These exact Trash entries and their .trashinfo records will be removed."
+              textFormat: Text.PlainText
+              color: root.danger
+              font.family: root.family
+              font.pixelSize: Style.font.bodySmall
+              wrapMode: Text.Wrap
+            }
+
+            Text {
+              width: parent.width
+              visible: root.categoryKey === "cache"
+              text: "These exact top-level ~/.cache entries will be removed. omarchy and quickshell are never included."
+              textFormat: Text.PlainText
+              color: root.danger
+              font.family: root.family
+              font.pixelSize: Style.font.bodySmall
+              wrapMode: Text.Wrap
+            }
+
+            ListView {
+              id: confirmList
+              width: parent.width
+              height: Math.min(contentHeight, Style.space(220))
+              clip: true
+              spacing: Style.space(4)
+              model: root.currentItems
+              delegate: Item {
+                required property var modelData
+
+                width: confirmList.width
+                height: confirmRow.implicitHeight + Style.space(6)
+
+                Row {
+                  id: confirmRow
+                  width: parent.width
+                  spacing: Style.space(8)
+
+                  Text {
+                    width: Math.max(0, parent.width - confirmSize.implicitWidth - parent.spacing)
+                    text: modelData.path
+                    textFormat: Text.PlainText
+                    color: root.foreground
+                    font.family: root.family
+                    font.pixelSize: Style.font.bodySmall
+                    wrapMode: Text.WrapAnywhere
+                  }
+
+                  Text {
+                    id: confirmSize
+                    text: root.formatBytes(modelData.size)
+                    textFormat: Text.PlainText
+                    color: root.dim
+                    font.family: root.family
+                    font.pixelSize: Style.font.caption
+                  }
+                }
+              }
+            }
+
+            Text {
+              width: parent.width
+              visible: root.cleanError !== ""
+              text: root.cleanError
+              textFormat: Text.PlainText
+              color: root.danger
+              font.family: root.family
+              font.pixelSize: Style.font.bodySmall
+              wrapMode: Text.Wrap
+            }
+
+            Row {
+              width: parent.width
+              spacing: Style.space(6)
+
+              Item {
+                width: Math.max(0, parent.width - cancelButton.width - confirmButton.width
+                  - parent.spacing * 2)
+                height: 1
+              }
+
+              Button {
+                id: cancelButton
+                text: "Cancel"
+                foreground: root.foreground
+                enabled: !root.cleaning
+                onClicked: root.cancelConfirmation()
+              }
+
+              Button {
+                id: confirmButton
+                text: root.categoryKey === "pacman"
+                  ? "Close"
+                  : (root.cleaning ? "Cleaning…" : "Confirm cleanup")
+                foreground: root.categoryKey === "pacman" ? root.foreground : root.danger
+                background: root.categoryKey === "pacman"
+                  ? "transparent"
+                  : Util.alpha(root.danger, 0.14)
+                bordered: root.categoryKey !== "pacman"
+                enabled: !root.cleaning
+                onClicked: root.confirmCleanup()
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
