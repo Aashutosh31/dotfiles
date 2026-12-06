@@ -546,7 +546,7 @@ BarWidget {
           text: root.categoryKey === "pacman"
             ? "Pacman cleanup is report-only in v1. This tab never deletes packages."
             : root.categoryKey === "journal"
-              ? "Confirmation runs journalctl --vacuum-size=50M. journalctl has no true dry-run; the list above is the preview."
+              ? "After confirmation, a PolicyKit prompt authorizes journalctl --vacuum-size=50M. The preview is best-effort; journalctl has no true dry-run."
               : root.categoryKey === "trash"
                 ? "Confirmation removes the listed items from the Trash and their .trashinfo records."
                 : "Confirmation removes the listed top-level entries under ~/.cache, except ~/.cache/omarchy and ~/.cache/quickshell."
@@ -619,7 +619,7 @@ BarWidget {
             Text {
               width: parent.width
               visible: root.categoryKey === "journal"
-              text: "This runs journalctl --vacuum-size=50M and removes the oldest archived journal files. The system journal may require permission."
+              text: "This requests PolicyKit authorization, then runs journalctl --vacuum-size=50M to remove archived journals. Active journals remain in use; cancel or deny the prompt to leave them unchanged."
               textFormat: Text.PlainText
               color: root.danger
               font.family: root.family

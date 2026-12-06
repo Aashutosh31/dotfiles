@@ -273,10 +273,28 @@ clean_cache() {
 }
 
 clean_journal() {
-  local before after freed
+  local before after freed output
   before=$(journal_total_bytes) || before=0
-  if ! LC_ALL=C journalctl --vacuum-size=50M >/dev/null 2>&1; then
-    printf 'journalctl --vacuum-size=50M failed; the system journal may require elevated permission.\n' >&2
+  if ! command -v pkexec >/dev/null 2>&1; then
+    printf 'PolicyKit authentication (pkexec) is unavailable; journal cleanup was not run.\n' >&2
+    return 1
+  fi
+  if [[ ! -x /usr/bin/journalctl ]]; then
+    printf '/usr/bin/journalctl is unavailable; journal cleanup was not run.\n' >&2
+    return 1
+  fi
+
+  # Journal files are normally owned by root. Request PolicyKit authorization
+  # only after the UI's explicit confirmation; never silently escalate or use
+  # sudo. Keep the command and arguments fixed, and pass failures back to the
+  # UI so a denied/cancelled authorization is not reported as a successful
+  # cleanup.
+  if ! output=$(pkexec /usr/bin/journalctl --vacuum-size=50M 2>&1); then
+    if [[ -n "$output" ]]; then
+      printf '%s\n' "$output" >&2
+    else
+      printf 'PolicyKit authorization failed; journal cleanup was not run.\n' >&2
+    fi
     return 1
   fi
   after=$(journal_total_bytes) || after=0

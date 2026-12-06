@@ -31,13 +31,16 @@ Runs `journalctl --disk-usage`, then previews the oldest archived journal files
 that would be removed to reach the 50 MB target. Confirming runs:
 
 ```sh
-journalctl --vacuum-size=50M
+pkexec /usr/bin/journalctl --vacuum-size=50M
 ```
 
 `journalctl` has no true dry-run for `--vacuum-size`, so the preview is a
 best-effort list of archived files (active journals are excluded). The actual
-vacuum may free a slightly different set of whole journal files. Vacuuming the
-system journal may require permission; this plugin never invokes `sudo`.
+vacuum may free a slightly different set of whole journal files. A PolicyKit
+authentication prompt appears only after you confirm cleanup. If authentication
+is unavailable or declined, the UI reports the failure and does not claim
+cleanup succeeded. Active journals remain in use. The plugin never invokes
+`sudo`.
 
 ### Trash
 
@@ -64,6 +67,8 @@ excluded directories and `~/.cache` itself are never removed.
 - Bash and GNU coreutils (`du`, `find`, `stat`, `sort`).
 - `paccache` from `pacman-contrib` for the Pacman tab.
 - `journalctl` from systemd for the Journal tab.
+- `pkexec` and a working PolicyKit authentication agent for confirmed Journal
+  cleanup.
 - A Nerd Font is recommended for the broom glyph.
 
 No packages are downloaded at runtime.
@@ -91,8 +96,9 @@ omarchy plugin remove aashutosh31.reviewcleaner
 - Cache cleanup is limited to direct children of `~/.cache`, with
   `omarchy` and `quickshell` skipped by name.
 - Pacman cleanup never deletes in v1.
-- Journal cleanup uses `journalctl` itself, with no `sudo` and no arbitrary
-  file removal.
+- Journal cleanup uses a fixed `pkexec /usr/bin/journalctl --vacuum-size=50M`
+  command only after explicit confirmation; PolicyKit handles authentication.
+  It does not use `sudo` or remove arbitrary journal files.
 - The widget does not call `bar.run()` for scans or cleanup.
 - All dynamic text is rendered as `Text.PlainText`.
 
