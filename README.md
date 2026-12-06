@@ -17,14 +17,33 @@
 [![Shell](https://img.shields.io/badge/Shell-Zsh-89E051?style=for-the-badge&logo=gnu-bash&logoColor=white)](https://www.zsh.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
 
-<br>
+<div align="center">
 
 ### ▶️ Live Demo
 
-[Demo Video](https://youtu.be/pNU84d3qIt0)
+<table>
+  <tr>
+    <td align="center">
+      <sub><code>● ● ●&nbsp;&nbsp;&nbsp;~/dotfiles — demo.mp4&nbsp;&nbsp;&nbsp;Arch · Omarchy · Hyprland</code></sub>
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <video
+        src="https://github.com/user-attachments/assets/2ae792d6-6082-422c-908a-0dabd816380d"
+        width="100%"
+        controls
+        muted
+        loop
+        playsinline>
+      </video>
+    </td>
+  </tr>
+</table>
 
-📝 **Write-up:** [From a fresh Arch install to a fully configured environment in one command](https://dev.to/aashutosh_bairagi_31/from-a-fresh-arch-install-to-a-fully-configured-development-environment-in-one-command-4cg5)
+<sub><em>Hyprland · Omarchy shell · wallhaven · Aether theming</em></sub>
 
+</div>
 </div>
 
 ---
