@@ -105,9 +105,12 @@ omarchy plugin remove aashutosh31.reviewcleaner
   refuses the entry if anything changed, including replaced children, in-place
   writes, restored mtimes, or additions that keep the aggregate size the same.
 - Reviewed directories are not removed with `rm -rf`. The backend enumerates
-  and verifies the tree, then deletes exactly that manifest, children before
-  parents. Content that appears after the manifest is captured is not in the
+  and verifies the tree, then deletes exactly that record list, children before
+  parents. Content that appears after the record list is captured is not in the
   deletion list, and its parent directory cannot be removed, so it survives.
+- Every entry is re-checked against the device, inode, type, size, mtime, and
+  ctime recorded in that same enumeration immediately before it is removed. A
+  file or symlink replaced at a reviewed path is preserved, not deleted.
 - Trash cleanup is limited to direct children of the Trash `files` directory.
 - Cache cleanup is limited to direct children of `~/.cache`, with
   `omarchy` and `quickshell` skipped by name.

@@ -138,19 +138,28 @@ path_inode() {
   printf '%s' "${ino:-0}"
 }
 
-# Hash the full reviewed tree: every descendant's path, type, size, inode,
-# mtime, and ctime, in a deterministic path order. This catches changes that
-# leave the top-level inode and aggregate size unchanged (replaced children,
-# add/remove swaps, in-place writes). `-xdev` keeps the fingerprint and the
-# later deletion on the same filesystem as the reviewed entry.
-# One fingerprint attempt over the live tree.
+# One stat record per entry, as NUL-separated fields:
+#   type, device, inode, size, mtime, ctime, path
+# Feeding paths in reverse lexicographic order puts every child before its
+# parent, so the same record stream drives both the fingerprint and
+# children-first deletion.
+stat_records() {
+  LC_ALL=C TZ=UTC xargs -0 -r stat \
+    --printf='%F\0%d\0%i\0%s\0%y\0%z\0%n\0' -- 2>/dev/null
+}
+
+# Hash every descendant's path, type, device, inode, size, mtime, and ctime in
+# a deterministic order. This catches changes that leave the top-level inode
+# and aggregate size unchanged (replaced children, add/remove swaps, in-place
+# writes). `-xdev` keeps the fingerprint and the later deletion on the same
+# filesystem as the reviewed entry.
 tree_fingerprint_once() {
   local path=$1
   local out
   if ! out=$(
     find "$path" -xdev -mindepth 0 -print0 2>/dev/null \
-      | LC_ALL=C TZ=UTC sort -z \
-      | LC_ALL=C TZ=UTC xargs -0 -r stat --printf='%n\0%F\0%s\0%i\0%y\0%z\0' -- 2>/dev/null \
+      | LC_ALL=C TZ=UTC sort -zr \
+      | stat_records \
       | sha256sum
   ); then
     return 1
@@ -174,23 +183,6 @@ tree_fingerprint() {
     fi
   done
   return 1
-}
-
-# Fingerprint an already-enumerated manifest. Deleting from the same manifest
-# means content added after enumeration is not in the deletion list.
-fingerprint_manifest() {
-  local manifest=$1
-  local out
-  if ! out=$(
-    LC_ALL=C TZ=UTC sort -z -- "$manifest" 2>/dev/null \
-      | LC_ALL=C TZ=UTC xargs -0 -r stat --printf='%n\0%F\0%s\0%i\0%y\0%z\0' -- 2>/dev/null \
-      | sha256sum
-  ); then
-    return 1
-  fi
-  out=${out%% *}
-  [[ "$out" =~ ^[0-9a-f]{64}$ ]] || return 1
-  printf '%s' "$out"
 }
 
 parse_journal_usage() {
@@ -322,14 +314,15 @@ scan_cache() {
 
 # True when every ancestor of `entry` between `root` and the entry is still a
 # real directory (not a symlink). This keeps path-based deletion inside the
-# reviewed tree if a parent was swapped for a symlink after enumeration.
+# reviewed tree if a parent was swapped for a symlink after enumeration. The
+# root entry itself is checked by its own recorded identity instead.
 ancestors_are_real_dirs() {
   local root=$1
   local entry=$2
   local parent
 
-  [[ -d "$root" && ! -L "$root" ]] || return 1
   [[ "$entry" == "$root" ]] && return 0
+  [[ -d "$root" && ! -L "$root" ]] || return 1
   parent=${entry%/*}
   while [[ "$parent" != "$root" ]]; do
     [[ -d "$parent" && ! -L "$parent" ]] || return 1
@@ -339,45 +332,32 @@ ancestors_are_real_dirs() {
   return 0
 }
 
-# Remove the private enumeration directory. It contains only `manifest`, so no
-# recursive deletion is needed even for the temporary state.
+# Remove the private enumeration directory. It contains only the manifest and
+# record files, so no recursive deletion is needed even for the temporary state.
 cleanup_manifest_tmp() {
   local dir=$1
-  rm -f -- "$dir/manifest" 2>/dev/null
+  rm -f -- "$dir/manifest" "$dir/records" 2>/dev/null
   rmdir -- "$dir" 2>/dev/null
 }
 
 # Remove one reviewed entry. Prints the number of bytes freed on stdout.
 # Returns 0 when the entry was fully or partially cleaned, 1 when it was
-# refused. For directories the tree is enumerated, fingerprinted, and only
-# that enumeration is deleted; content added after enumeration is not in the
-# list and survives.
+# refused.
+#
+# The tree is enumerated once. That enumeration is fingerprinted and compared
+# with the reviewed fingerprint, then every entry is re-checked against the
+# identity recorded in that same enumeration immediately before it is removed.
+# A file or symlink replaced at a reviewed path is therefore preserved, and
+# content added after enumeration is never in the record list at all.
 remove_reviewed_entry() {
   local path=$1
   local expected_size=$2
   local expected_fp=$3
-  local tmp manifest fp entry remaining freed=0
+  local tmp manifest records fp entry remaining freed=0 skipped=0
+  local type dev ino size mtime ctime expected current
 
   if [[ ! "$expected_fp" =~ ^[0-9a-f]{64}$ ]]; then
     printf 'Refusing %s: no reviewed tree fingerprint is available\n' "$path" >&2
-    return 1
-  fi
-
-  if [[ -L "$path" || ! -d "$path" ]]; then
-    # File, symlink, socket, FIFO: a single entry, removed by path only.
-    if ! fp=$(tree_fingerprint "$path"); then
-      printf 'Refusing %s: could not verify the reviewed entry\n' "$path" >&2
-      return 1
-    fi
-    if [[ "$fp" != "$expected_fp" ]]; then
-      printf 'Refusing %s: it changed after the review\n' "$path" >&2
-      return 1
-    fi
-    if rm -f -- "$path" && [[ ! -e "$path" && ! -L "$path" ]]; then
-      printf '%s' "$expected_size"
-      return 0
-    fi
-    printf 'Could not remove %s\n' "$path" >&2
     return 1
   fi
 
@@ -386,37 +366,71 @@ remove_reviewed_entry() {
     return 1
   }
   manifest="$tmp/manifest"
+  records="$tmp/records"
 
-  if ! find "$path" -xdev -depth -print0 > "$manifest" 2>/dev/null; then
+  if ! find "$path" -xdev -mindepth 0 -print0 > "$manifest" 2>/dev/null; then
     printf 'Refusing %s: could not read the reviewed tree\n' "$path" >&2
     cleanup_manifest_tmp "$tmp"
     return 1
   fi
 
-  if ! fp=$(fingerprint_manifest "$manifest"); then
+  # One stat per enumerated path. `sort -zr` orders children before parents,
+  # which is also the deletion order. Any path that disappears between
+  # enumeration and stat makes xargs fail, and the entry is refused.
+  if ! LC_ALL=C TZ=UTC sort -zr -- "$manifest" 2>/dev/null \
+    | stat_records > "$records"; then
     printf 'Refusing %s: could not verify the reviewed tree\n' "$path" >&2
     cleanup_manifest_tmp "$tmp"
     return 1
   fi
 
+  if ! fp=$(sha256sum < "$records" 2>/dev/null); then
+    printf 'Refusing %s: could not verify the reviewed tree\n' "$path" >&2
+    cleanup_manifest_tmp "$tmp"
+    return 1
+  fi
+  fp=${fp%% *}
   if [[ "$fp" != "$expected_fp" ]]; then
     printf 'Refusing %s: its contents changed after the review\n' "$path" >&2
     cleanup_manifest_tmp "$tmp"
     return 1
   fi
 
-  # Delete exactly the enumerated entries, children before parents. A new
-  # entry is not in the manifest, so it is never removed; its parent rmdir
-  # then fails and the partially cleaned tree is reported instead.
-  while IFS= read -r -d '' entry; do
+  # Delete exactly the recorded entries, children before parents, and only
+  # while each one still has the identity that was just fingerprinted.
+  while IFS= read -r -d '' type \
+    && IFS= read -r -d '' dev \
+    && IFS= read -r -d '' ino \
+    && IFS= read -r -d '' size \
+    && IFS= read -r -d '' mtime \
+    && IFS= read -r -d '' ctime \
+    && IFS= read -r -d '' entry; do
     # Never traverse a parent that changed into a symlink after enumeration.
-    ancestors_are_real_dirs "$path" "$entry" || continue
-    if [[ -d "$entry" && ! -L "$entry" ]]; then
-      rmdir -- "$entry" 2>/dev/null || true
-    else
-      rm -f -- "$entry" 2>/dev/null || true
+    if ! ancestors_are_real_dirs "$path" "$entry"; then
+      skipped=1
+      continue
     fi
-  done < "$manifest"
+
+    if [[ "$type" == "directory" ]]; then
+      # A directory's size, mtime, and ctime legitimately change as its
+      # reviewed children are removed; its identity must not.
+      expected=$type$'\n'$dev$'\n'$ino
+      current=$(TZ=UTC LC_ALL=C stat --printf='%F\n%d\n%i' -- "$entry" 2>/dev/null) || current=""
+      if [[ "$current" != "$expected" ]]; then
+        skipped=1
+        continue
+      fi
+      rmdir -- "$entry" 2>/dev/null || skipped=1
+    else
+      expected=$type$'\n'$dev$'\n'$ino$'\n'$size$'\n'$mtime$'\n'$ctime
+      current=$(TZ=UTC LC_ALL=C stat --printf='%F\n%d\n%i\n%s\n%y\n%z' -- "$entry" 2>/dev/null) || current=""
+      if [[ "$current" != "$expected" ]]; then
+        skipped=1
+        continue
+      fi
+      rm -f -- "$entry" 2>/dev/null || skipped=1
+    fi
+  done < "$records"
 
   cleanup_manifest_tmp "$tmp"
 
@@ -425,7 +439,11 @@ remove_reviewed_entry() {
     if (( expected_size > remaining )); then
       freed=$((expected_size - remaining))
     fi
-    printf 'Partially cleaned %s: unreviewed or unremovable content was left in place.\n' "$path" >&2
+    if (( skipped )); then
+      printf 'Partially cleaned %s: content that was added or replaced after enumeration was left in place.\n' "$path" >&2
+    else
+      printf 'Partially cleaned %s: some reviewed entries could not be removed.\n' "$path" >&2
+    fi
   else
     freed=$expected_size
   fi
