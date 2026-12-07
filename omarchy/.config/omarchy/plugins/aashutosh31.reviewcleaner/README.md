@@ -112,6 +112,10 @@ omarchy plugin remove aashutosh31.reviewcleaner
 - Cache cleanup is limited to direct children of `~/.cache`, with
   `omarchy` and `quickshell` skipped by name.
 - Tree verification and deletion do not cross filesystem boundaries.
+- Verification is metadata-based and runs immediately before deletion; file
+  contents are not hashed. A process that rewrites the same reviewed path in
+  the instant between verification and removal cannot be detected from Bash,
+  but no path outside the reviewed list is ever deleted.
 - Pacman cleanup never deletes in v1.
 - Journal cleanup uses a fixed `pkexec /usr/bin/journalctl --vacuum-size=50M`
   command only after explicit confirmation; PolicyKit handles authentication.
