@@ -31,6 +31,11 @@ BarWidget {
     { key: "cache", label: "User Cache" }
   ]
 
+  // Keep the cleanup command comfortably below the kernel's argument limit.
+  // The backend enforces the same entry cap.
+  readonly property int maxReviewedItems: 4096
+  readonly property int maxCleanupCommandBytes: 1000000
+
   // ---- state ----
   property int activeTab: 0
   readonly property string categoryKey: tabs[activeTab] ? tabs[activeTab].key : "pacman"
@@ -240,12 +245,27 @@ BarWidget {
     // after this list was built is never deleted.
     var args = ["bash", backendPath, "clean", reviewCategory]
     if (reviewCategory === "trash" || reviewCategory === "cache") {
+      if (reviewItems.length > maxReviewedItems) {
+        cleanError = "This review has too many entries to clean in one step (limit "
+          + maxReviewedItems + "). Nothing was changed."
+        return
+      }
+      var commandBytes = 0
       for (var i = 0; i < reviewItems.length; i++) {
         var item = reviewItems[i]
-        args.push(String(item.path))
-        args.push(String(Math.max(0, Math.round(Number(item.size) || 0))))
-        args.push(String(item.ino || "0"))
-        args.push(String(item.tree || ""))
+        var pathArg = String(item.path)
+        var sizeArg = String(Math.max(0, Math.round(Number(item.size) || 0)))
+        var inoArg = String(item.ino || "0")
+        var treeArg = String(item.tree || "")
+        args.push(pathArg)
+        args.push(sizeArg)
+        args.push(inoArg)
+        args.push(treeArg)
+        commandBytes += pathArg.length + sizeArg.length + inoArg.length + treeArg.length + 4
+      }
+      if (commandBytes > maxCleanupCommandBytes) {
+        cleanError = "This review is too large to clean in one step. Nothing was changed."
+        return
       }
     }
 

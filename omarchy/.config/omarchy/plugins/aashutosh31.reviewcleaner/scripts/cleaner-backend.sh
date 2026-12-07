@@ -497,9 +497,7 @@ clean_reviewed() {
 
     if freed_entry=$(remove_reviewed_entry "$path" "$expected_size" "$expected_fp"); then
       freed=$((freed + freed_entry))
-      if (( freed_entry > 0 )) || [[ ! -e "$path" && ! -L "$path" ]]; then
-        removed=$((removed + 1))
-      fi
+      removed=$((removed + 1))
       if [[ "$category" == "trash" && ! -e "$path" && ! -L "$path" ]]; then
         info="$TRASH_INFO/$name.trashinfo"
         if [[ -f "$info" && "$info" == "$TRASH_INFO"/* ]]; then
