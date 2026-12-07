@@ -171,7 +171,8 @@ BarWidget {
             items.push({
               path: path,
               size: Math.max(0, Number(item.size) || 0),
-              ino: Math.max(0, Math.round(Number(item.ino) || 0))
+              ino: typeof item.ino === "string" ? item.ino : String(item.ino || "0"),
+              tree: typeof item.tree === "string" ? item.tree : ""
             })
           }
         }
@@ -234,15 +235,17 @@ BarWidget {
     }
 
     // Trash and cache cleanup receive the reviewed snapshot as
-    // path/size/inode triplets. The backend removes only entries that still
-    // match, so a path added after this list was built is never deleted.
+    // path/size/inode/tree quadruplets. The backend verifies the full tree
+    // fingerprint and deletes only the reviewed manifest, so a path added
+    // after this list was built is never deleted.
     var args = ["bash", backendPath, "clean", reviewCategory]
     if (reviewCategory === "trash" || reviewCategory === "cache") {
       for (var i = 0; i < reviewItems.length; i++) {
         var item = reviewItems[i]
         args.push(String(item.path))
         args.push(String(Math.max(0, Math.round(Number(item.size) || 0))))
-        args.push(String(Math.max(0, Math.round(Number(item.ino) || 0))))
+        args.push(String(item.ino || "0"))
+        args.push(String(item.tree || ""))
       }
     }
 
@@ -271,9 +274,9 @@ BarWidget {
 
     confirmOpen = false
     if (freed > 0) {
-      cleanMessage = "Cleanup complete. Freed " + formatBytes(freed) + "."
+      cleanMessage = "Cleanup finished. Freed " + formatBytes(freed) + "."
       if (stderrText !== "") {
-        cleanMessage += " Some reviewed items were skipped or could not be removed."
+        cleanMessage += " Some reviewed entries were left in place."
       }
     } else if (stderrText !== "") {
       cleanMessage = "No reviewed items were removed."
@@ -599,8 +602,8 @@ BarWidget {
             : root.categoryKey === "journal"
               ? "After confirmation, a PolicyKit prompt authorizes journalctl --vacuum-size=50M. The preview is best-effort; journalctl has no true dry-run."
               : root.categoryKey === "trash"
-                ? "Confirmation removes only the listed Trash entries and their .trashinfo records. Items added later are left alone."
-                : "Confirmation removes only the listed top-level entries under ~/.cache, except ~/.cache/omarchy and ~/.cache/quickshell. Items added later are left alone."
+                ? "Confirmation removes only the listed Trash entries and their .trashinfo records. Their full trees are verified against the reviewed snapshot; later changes are left alone."
+                : "Confirmation removes only the listed top-level entries under ~/.cache, except ~/.cache/omarchy and ~/.cache/quickshell. Their full trees are verified against the reviewed snapshot; later changes are left alone."
           textFormat: Text.PlainText
           color: root.dim
           font.family: root.family
@@ -683,7 +686,7 @@ BarWidget {
             Text {
               width: parent.width
               visible: root.reviewCategory === "trash"
-              text: "Only the exact Trash entries listed below and their .trashinfo records will be removed. Anything added to the Trash after this list was built is left alone."
+              text: "Only the exact Trash entries listed below and their .trashinfo records will be removed. Each entry's full tree (paths, types, sizes, inodes, and timestamps) is verified against the reviewed snapshot; anything added or changed after this list was built is left alone."
               textFormat: Text.PlainText
               color: root.danger
               font.family: root.family
@@ -694,7 +697,7 @@ BarWidget {
             Text {
               width: parent.width
               visible: root.reviewCategory === "cache"
-              text: "Only the exact top-level ~/.cache entries listed below will be removed. omarchy and quickshell are never included, and anything added after this list was built is left alone."
+              text: "Only the exact top-level ~/.cache entries listed below will be removed. omarchy and quickshell are never included. Each entry's full tree (paths, types, sizes, inodes, and timestamps) is verified against the reviewed snapshot; anything added or changed after this list was built is left alone."
               textFormat: Text.PlainText
               color: root.danger
               font.family: root.family

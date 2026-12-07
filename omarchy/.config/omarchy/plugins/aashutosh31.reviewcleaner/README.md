@@ -12,8 +12,8 @@ them in a second modal.
 - Each tab shows the total size that a cleanup would free, the candidate paths
   with their sizes, and a large **Review & Clean** button.
 - The button opens a confirmation modal listing the exact paths. Cleanup sends
-  that reviewed snapshot to the backend, and only entries that still match it
-  are removed.
+  that reviewed snapshot to the backend, including a fingerprint of every
+  descendant of each directory, and deletes only content that still matches.
 - Scans are read-only and run through `Quickshell.Io.Process`; the widget does
   not use `bar.run()` for data collection.
 - No network access, telemetry, or persisted game/history data.
@@ -46,11 +46,12 @@ cleanup succeeded. Active journals remain in use. The plugin never invokes
 ### Trash
 
 Lists the top-level entries in `~/.local/share/Trash/files` with their recursive
-sizes. Confirming removes only the exact entries that were listed and still
-match the reviewed snapshot, plus their matching
-`~/.local/share/Trash/info/*.trashinfo` records. Anything added to the Trash
-after the list was built is left alone. It does not touch anything outside the
-Trash directory.
+sizes. Confirming removes only the exact entries that were listed and whose
+full tree still matches the reviewed snapshot (paths, types, sizes, inodes,
+mtime, and ctime), plus their matching
+`~/.local/share/Trash/info/*.trashinfo` records. Anything added to the Trash or
+changed inside an entry after the list was built is left alone. It does not
+touch anything outside the Trash directory.
 
 ### User Cache
 
@@ -61,15 +62,16 @@ reports the total. Two directories are always excluded:
 - `~/.cache/quickshell`
 
 Nested cache files are summarized inside each top-level entry rather than
-enumerated one by one. Confirming removes only the exact top-level entries that
-were listed and still match the reviewed snapshot; the two excluded directories,
-`~/.cache` itself, and anything added after the list was built are never
-removed.
+enumerated one by one. Confirming removes only the exact top-level entries
+whose full tree still matches the reviewed snapshot (paths, types, sizes,
+inodes, mtime, and ctime); the two excluded directories, `~/.cache` itself, and
+anything added or changed after the list was built are never removed.
 
 ## Requirements
 
 - Omarchy 4.5+ with the shell plugin system.
-- Bash and GNU coreutils (`du`, `find`, `stat`, `sort`).
+- Bash and GNU coreutils/findutils (`du`, `find`, `stat`, `sort`, `sha256sum`,
+  `xargs`, `mktemp`).
 - `paccache` from `pacman-contrib` for the Pacman tab.
 - `journalctl` from systemd for the Journal tab.
 - `pkexec` and a working PolicyKit authentication agent for confirmed Journal
@@ -94,17 +96,22 @@ omarchy plugin remove aashutosh31.reviewcleaner
 
 ## Safety model
 
-- The backend script validates every deletion path against the category root
-  before using `rm`. Paths are passed as arguments, never interpolated into a
+- The backend script validates every path against the category root before
+  deleting anything. Paths are passed as arguments, never interpolated into a
   shell string.
-- Trash and cache cleanup receive the reviewed snapshot (path, size, inode)
-  from the widget. The backend removes only entries that are direct children of
-  the category root, still exist, and still match that snapshot. Entries that
-  changed, were replaced, or appeared after the confirmation list was built are
-  refused and reported; they are never deleted unseen.
+- Trash and cache cleanup receive the reviewed snapshot (path, size, inode, and
+  a SHA-256 fingerprint of every descendant's path, type, size, inode, mtime,
+  and ctime) from the widget. The backend recomputes the fingerprint and
+  refuses the entry if anything changed, including replaced children, in-place
+  writes, restored mtimes, or additions that keep the aggregate size the same.
+- Reviewed directories are not removed with `rm -rf`. The backend enumerates
+  and verifies the tree, then deletes exactly that manifest, children before
+  parents. Content that appears after the manifest is captured is not in the
+  deletion list, and its parent directory cannot be removed, so it survives.
 - Trash cleanup is limited to direct children of the Trash `files` directory.
 - Cache cleanup is limited to direct children of `~/.cache`, with
   `omarchy` and `quickshell` skipped by name.
+- Tree verification and deletion do not cross filesystem boundaries.
 - Pacman cleanup never deletes in v1.
 - Journal cleanup uses a fixed `pkexec /usr/bin/journalctl --vacuum-size=50M`
   command only after explicit confirmation; PolicyKit handles authentication.
@@ -132,12 +139,12 @@ bash scripts/cleaner-backend.sh scan cache
 Cleanup for Trash and User Cache accepts only a reviewed snapshot:
 
 ```text
-cleaner-backend.sh clean <trash|cache> <path> <size> <inode> [...]
+cleaner-backend.sh clean <trash|cache> <path> <size> <inode> <tree> [...]
 ```
 
 The backend refuses entries that are not direct children of the category root,
-are excluded by name, no longer exist, or no longer match the reviewed size and
-inode. Journal and Pacman cleanup take no path list.
+are excluded by name, no longer exist, or no longer match the reviewed inode or
+full-tree SHA-256 fingerprint. Journal and Pacman cleanup take no path list.
 
 ## License
 

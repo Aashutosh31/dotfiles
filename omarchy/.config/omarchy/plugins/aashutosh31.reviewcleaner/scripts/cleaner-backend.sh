@@ -4,17 +4,19 @@
 # Usage:
 #   cleaner-backend.sh scan  <pacman|journal|trash|cache>
 #   cleaner-backend.sh clean <pacman|journal>
-#   cleaner-backend.sh clean <trash|cache> <path> <size> <inode> [...]
+#   cleaner-backend.sh clean <trash|cache> <path> <size> <inode> <tree> [...]
 #
 # `scan` is read-only. It reports what a cleanup would remove.
 # `clean` is only called after the QML side has shown the candidate paths and
 # the user has confirmed. For trash and cache it receives the exact reviewed
-# snapshot (path, size, inode) and refuses anything that no longer matches, so
-# entries added after the confirmation list was built are never removed.
+# snapshot (path, size, inode, and a fingerprint of the whole reviewed tree)
+# and refuses anything that no longer matches. Directories are deleted from a
+# verified manifest instead of with `rm -rf`, so entries added after the review
+# are never removed.
 # It never uses sudo and never touches a path outside the category it owns.
 #
 # stdout is one JSON object:
-#   {"category":"...","size_bytes":N,"items":[{"path":"...","size":N,"ino":N},...]}
+#   {"category":"...","size_bytes":N,"items":[{"path":"...","size":N,"ino":"N","tree":"..."},...]}
 # stderr carries diagnostics. A non-zero exit means the operation failed.
 
 set -u
@@ -26,6 +28,15 @@ if [[ -z "$HOME_DIR" || "$HOME_DIR" == "/" ]]; then
   exit 1
 fi
 HOME_DIR="${HOME_DIR%/}"
+
+# The reviewed-tree fingerprint needs these; fail loudly rather than silently
+# producing an empty fingerprint that could never be confirmed.
+for tool in find sort stat sha256sum xargs mktemp; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    printf '%s is required but was not found.\n' "$tool" >&2
+    exit 1
+  fi
+done
 
 readonly TRASH_FILES="$HOME_DIR/.local/share/Trash/files"
 readonly TRASH_INFO="$HOME_DIR/.local/share/Trash/info"
@@ -42,7 +53,7 @@ usage() {
   cat >&2 <<'EOF'
 Usage: cleaner-backend.sh scan  <pacman|journal|trash|cache>
        cleaner-backend.sh clean <pacman|journal>
-       cleaner-backend.sh clean <trash|cache> <path> <size> <inode> [...]
+       cleaner-backend.sh clean <trash|cache> <path> <size> <inode> <tree> [...]
 EOF
 }
 
@@ -86,10 +97,14 @@ add_item() {
   local path=$1
   local size=$2
   local ino=${3:-0}
+  local tree=${4:-}
+  if [[ ! "$tree" =~ ^[0-9a-f]{64}$ ]]; then
+    tree=""
+  fi
   if [[ -n "$ITEMS_JSON" ]]; then
     ITEMS_JSON+=","
   fi
-  ITEMS_JSON+="{\"path\":\"$(json_escape "$path")\",\"size\":$size,\"ino\":$ino}"
+  ITEMS_JSON+="{\"path\":\"$(json_escape "$path")\",\"size\":$size,\"ino\":\"$ino\",\"tree\":\"$tree\"}"
   TOTAL=$((TOTAL + size))
 }
 
@@ -103,7 +118,7 @@ file_size() {
 du_size() {
   local path=$1
   local size
-  size=$(du -s --block-size=1 -- "$path" 2>/dev/null | awk '{print $1; exit}') || size=0
+  size=$(du -s -x --block-size=1 -- "$path" 2>/dev/null | awk '{print $1; exit}') || size=0
   printf '%s' "${size:-0}"
 }
 
@@ -121,6 +136,44 @@ path_inode() {
   local ino
   ino=$(stat -c %i -- "$path" 2>/dev/null) || ino=0
   printf '%s' "${ino:-0}"
+}
+
+# Hash the full reviewed tree: every descendant's path, type, size, inode,
+# mtime, and ctime, in a deterministic path order. This catches changes that
+# leave the top-level inode and aggregate size unchanged (replaced children,
+# add/remove swaps, in-place writes). `-xdev` keeps the fingerprint and the
+# later deletion on the same filesystem as the reviewed entry.
+tree_fingerprint() {
+  local path=$1
+  local out
+  if ! out=$(
+    find "$path" -xdev -mindepth 0 -print0 2>/dev/null \
+      | LC_ALL=C TZ=UTC sort -z \
+      | LC_ALL=C TZ=UTC xargs -0 -r stat --printf='%n\0%F\0%s\0%i\0%y\0%z\0' -- 2>/dev/null \
+      | sha256sum
+  ); then
+    return 1
+  fi
+  out=${out%% *}
+  [[ "$out" =~ ^[0-9a-f]{64}$ ]] || return 1
+  printf '%s' "$out"
+}
+
+# Fingerprint an already-enumerated manifest. Deleting from the same manifest
+# means content added after enumeration is not in the deletion list.
+fingerprint_manifest() {
+  local manifest=$1
+  local out
+  if ! out=$(
+    LC_ALL=C TZ=UTC sort -z -- "$manifest" 2>/dev/null \
+      | LC_ALL=C TZ=UTC xargs -0 -r stat --printf='%n\0%F\0%s\0%i\0%y\0%z\0' -- 2>/dev/null \
+      | sha256sum
+  ); then
+    return 1
+  fi
+  out=${out%% *}
+  [[ "$out" =~ ^[0-9a-f]{64}$ ]] || return 1
+  printf '%s' "$out"
 }
 
 parse_journal_usage() {
@@ -221,19 +274,20 @@ scan_journal() {
 }
 
 scan_trash() {
-  local path size ino
+  local path size ino tree
   if [[ -d "$TRASH_FILES" ]]; then
     while IFS= read -r -d '' path; do
       size=$(path_size "$path")
       ino=$(path_inode "$path")
-      add_item "$path" "$size" "$ino"
+      tree=$(tree_fingerprint "$path") || tree=""
+      add_item "$path" "$size" "$ino" "$tree"
     done < <(find "$TRASH_FILES" -mindepth 1 -maxdepth 1 -print0 2>/dev/null)
   fi
   emit_result "trash" "$TOTAL" "$ITEMS_JSON"
 }
 
 scan_cache() {
-  local path name size ino
+  local path name size ino tree
   if [[ -d "$CACHE_ROOT" ]]; then
     while IFS= read -r -d '' path; do
       name=${path##*/}
@@ -242,23 +296,139 @@ scan_cache() {
       esac
       size=$(path_size "$path")
       ino=$(path_inode "$path")
-      add_item "$path" "$size" "$ino"
+      tree=$(tree_fingerprint "$path") || tree=""
+      add_item "$path" "$size" "$ino" "$tree"
     done < <(find "$CACHE_ROOT" -mindepth 1 -maxdepth 1 -print0 2>/dev/null)
   fi
   emit_result "cache" "$TOTAL" "$ITEMS_JSON"
 }
 
+# True when every ancestor of `entry` between `root` and the entry is still a
+# real directory (not a symlink). This keeps path-based deletion inside the
+# reviewed tree if a parent was swapped for a symlink after enumeration.
+ancestors_are_real_dirs() {
+  local root=$1
+  local entry=$2
+  local parent
+
+  [[ -d "$root" && ! -L "$root" ]] || return 1
+  [[ "$entry" == "$root" ]] && return 0
+  parent=${entry%/*}
+  while [[ "$parent" != "$root" ]]; do
+    [[ -d "$parent" && ! -L "$parent" ]] || return 1
+    parent=${parent%/*}
+    [[ -n "$parent" ]] || return 1
+  done
+  return 0
+}
+
+# Remove the private enumeration directory. It contains only `manifest`, so no
+# recursive deletion is needed even for the temporary state.
+cleanup_manifest_tmp() {
+  local dir=$1
+  rm -f -- "$dir/manifest" 2>/dev/null
+  rmdir -- "$dir" 2>/dev/null
+}
+
+# Remove one reviewed entry. Prints the number of bytes freed on stdout.
+# Returns 0 when the entry was fully or partially cleaned, 1 when it was
+# refused. For directories the tree is enumerated, fingerprinted, and only
+# that enumeration is deleted; content added after enumeration is not in the
+# list and survives.
+remove_reviewed_entry() {
+  local path=$1
+  local expected_size=$2
+  local expected_fp=$3
+  local tmp manifest fp entry remaining freed=0
+
+  if [[ ! "$expected_fp" =~ ^[0-9a-f]{64}$ ]]; then
+    printf 'Refusing %s: no reviewed tree fingerprint is available\n' "$path" >&2
+    return 1
+  fi
+
+  if [[ -L "$path" || ! -d "$path" ]]; then
+    # File, symlink, socket, FIFO: a single entry, removed by path only.
+    if ! fp=$(tree_fingerprint "$path"); then
+      printf 'Refusing %s: could not verify the reviewed entry\n' "$path" >&2
+      return 1
+    fi
+    if [[ "$fp" != "$expected_fp" ]]; then
+      printf 'Refusing %s: it changed after the review\n' "$path" >&2
+      return 1
+    fi
+    if rm -f -- "$path" && [[ ! -e "$path" && ! -L "$path" ]]; then
+      printf '%s' "$expected_size"
+      return 0
+    fi
+    printf 'Could not remove %s\n' "$path" >&2
+    return 1
+  fi
+
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/reviewcleaner.XXXXXXXX") || {
+    printf 'Could not create a temporary directory for %s\n' "$path" >&2
+    return 1
+  }
+  manifest="$tmp/manifest"
+
+  if ! find "$path" -xdev -depth -print0 > "$manifest" 2>/dev/null; then
+    printf 'Refusing %s: could not read the reviewed tree\n' "$path" >&2
+    cleanup_manifest_tmp "$tmp"
+    return 1
+  fi
+
+  if ! fp=$(fingerprint_manifest "$manifest"); then
+    printf 'Refusing %s: could not verify the reviewed tree\n' "$path" >&2
+    cleanup_manifest_tmp "$tmp"
+    return 1
+  fi
+
+  if [[ "$fp" != "$expected_fp" ]]; then
+    printf 'Refusing %s: its contents changed after the review\n' "$path" >&2
+    cleanup_manifest_tmp "$tmp"
+    return 1
+  fi
+
+  # Delete exactly the enumerated entries, children before parents. A new
+  # entry is not in the manifest, so it is never removed; its parent rmdir
+  # then fails and the partially cleaned tree is reported instead.
+  while IFS= read -r -d '' entry; do
+    # Never traverse a parent that changed into a symlink after enumeration.
+    ancestors_are_real_dirs "$path" "$entry" || continue
+    if [[ -d "$entry" && ! -L "$entry" ]]; then
+      rmdir -- "$entry" 2>/dev/null || true
+    else
+      rm -f -- "$entry" 2>/dev/null || true
+    fi
+  done < "$manifest"
+
+  cleanup_manifest_tmp "$tmp"
+
+  if [[ -e "$path" || -L "$path" ]]; then
+    remaining=$(path_size "$path")
+    if (( expected_size > remaining )); then
+      freed=$((expected_size - remaining))
+    fi
+    printf 'Partially cleaned %s: unreviewed or unremovable content was left in place.\n' "$path" >&2
+  else
+    freed=$expected_size
+  fi
+
+  printf '%s' "$freed"
+  return 0
+}
+
 # Delete only the entries the user reviewed. The QML side passes the reviewed
-# snapshot as path/size/inode triplets. An entry is removed only when it is a
-# direct child of the category root, still exists, and still matches the
-# reviewed snapshot. Anything else is skipped with a diagnostic, so items that
-# appeared (or changed) after the confirmation list was built are left alone.
+# snapshot as path/size/inode/tree quadruplets. An entry is removed only when
+# it is a direct child of the category root and still matches the full tree
+# fingerprint captured at scan time. Anything else is skipped with a
+# diagnostic, so items that appeared (or changed) after the confirmation list
+# was built are left alone.
 clean_reviewed() {
   local category=$1
   local root=$2
   shift 2
 
-  local path expected_size expected_ino size ino name info
+  local path expected_size expected_ino expected_fp name info freed_entry
   local freed=0 removed=0 refused=0
 
   if (( $# == 0 )); then
@@ -266,21 +436,22 @@ clean_reviewed() {
     return 0
   fi
 
-  if (( $# % 3 != 0 )); then
-    printf 'Malformed cleanup request: expected path/size/inode triplets.\n' >&2
+  if (( $# % 4 != 0 )); then
+    printf 'Malformed cleanup request: expected path/size/inode/tree quadruplets.\n' >&2
     return 2
   fi
 
-  if (( $# / 3 > MAX_REVIEWED_ITEMS )); then
+  if (( $# / 4 > MAX_REVIEWED_ITEMS )); then
     printf 'Cleanup request has too many entries (limit %d).\n' "$MAX_REVIEWED_ITEMS" >&2
     return 2
   fi
 
-  while (( $# >= 3 )); do
+  while (( $# >= 4 )); do
     path=$1
     expected_size=$2
     expected_ino=$3
-    shift 3
+    expected_fp=$4
+    shift 4
 
     if [[ "$path" != "$root"/* || "${path#"$root"/}" == */* || -z "${path#"$root"/}" ]]; then
       printf 'Refusing %s: not a direct child of %s\n' "$path" "$root" >&2
@@ -318,32 +489,24 @@ clean_reviewed() {
       continue
     fi
 
-    ino=$(path_inode "$path")
-    if [[ "$ino" != "$expected_ino" ]]; then
+    if [[ $(path_inode "$path") != "$expected_ino" ]]; then
       printf 'Refusing %s: it was replaced after the review\n' "$path" >&2
       refused=$((refused + 1))
       continue
     fi
 
-    size=$(path_size "$path")
-    if (( size != expected_size )); then
-      printf 'Refusing %s: it changed after the review (%d -> %d bytes)\n' \
-        "$path" "$expected_size" "$size" >&2
-      refused=$((refused + 1))
-      continue
-    fi
-
-    if rm -rf -- "$path" && [[ ! -e "$path" && ! -L "$path" ]]; then
-      freed=$((freed + size))
-      removed=$((removed + 1))
-      if [[ "$category" == "trash" ]]; then
+    if freed_entry=$(remove_reviewed_entry "$path" "$expected_size" "$expected_fp"); then
+      freed=$((freed + freed_entry))
+      if (( freed_entry > 0 )) || [[ ! -e "$path" && ! -L "$path" ]]; then
+        removed=$((removed + 1))
+      fi
+      if [[ "$category" == "trash" && ! -e "$path" && ! -L "$path" ]]; then
         info="$TRASH_INFO/$name.trashinfo"
         if [[ -f "$info" && "$info" == "$TRASH_INFO"/* ]]; then
           rm -f -- "$info" || printf 'Could not remove %s\n' "$info" >&2
         fi
       fi
     else
-      printf 'Could not remove %s\n' "$path" >&2
       refused=$((refused + 1))
     fi
   done
