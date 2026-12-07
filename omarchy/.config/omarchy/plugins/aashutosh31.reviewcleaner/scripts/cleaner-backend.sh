@@ -143,7 +143,8 @@ path_inode() {
 # leave the top-level inode and aggregate size unchanged (replaced children,
 # add/remove swaps, in-place writes). `-xdev` keeps the fingerprint and the
 # later deletion on the same filesystem as the reviewed entry.
-tree_fingerprint() {
+# One fingerprint attempt over the live tree.
+tree_fingerprint_once() {
   local path=$1
   local out
   if ! out=$(
@@ -157,6 +158,22 @@ tree_fingerprint() {
   out=${out%% *}
   [[ "$out" =~ ^[0-9a-f]{64}$ ]] || return 1
   printf '%s' "$out"
+}
+
+# The tree can change between `find` and `stat`, which makes the attempt fail.
+# Retry a few times so a stable tree is not left unverifiable because a single
+# cache file vanished mid-scan. If it keeps changing, the entry gets no
+# fingerprint and cleanup will refuse it.
+tree_fingerprint() {
+  local path=$1
+  local attempt out
+  for attempt in 1 2 3; do
+    if out=$(tree_fingerprint_once "$path"); then
+      printf '%s' "$out"
+      return 0
+    fi
+  done
+  return 1
 }
 
 # Fingerprint an already-enumerated manifest. Deleting from the same manifest
