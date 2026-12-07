@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "aashutosh31.reviewcleaner",
   "name": "Review Cleaner",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "Aashutosh Bairagi",
   "license": "MIT",
   "description": "Reviewable disk cleanup for Pacman cache, journal, trash, and user cache.",

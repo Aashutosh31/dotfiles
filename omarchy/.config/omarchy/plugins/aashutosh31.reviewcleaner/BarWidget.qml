@@ -52,6 +52,13 @@ BarWidget {
   property string cleanMessage: ""
   property string cleanError: ""
 
+  // Snapshot of what the user is actually reviewing. The confirmation modal
+  // renders this list and cleanup sends exactly this list, so anything added
+  // after the modal opened is never touched.
+  property var reviewItems: []
+  property real reviewSize: 0
+  property string reviewCategory: ""
+
   readonly property bool canReview: !scanning && scanError === "" && currentItems.length > 0
 
   implicitWidth: button.implicitWidth
@@ -111,6 +118,9 @@ BarWidget {
     confirmOpen = false
     cleanMessage = ""
     cleanError = ""
+    reviewItems = []
+    reviewSize = 0
+    reviewCategory = ""
     showCategory(tabs[index].key)
   }
 
@@ -158,7 +168,11 @@ BarWidget {
             if (!item || typeof item.path !== "string") continue
             var path = item.path
             if (path.length > 4096) continue
-            items.push({ path: path, size: Math.max(0, Number(item.size) || 0) })
+            items.push({
+              path: path,
+              size: Math.max(0, Number(item.size) || 0),
+              ino: Math.max(0, Math.round(Number(item.ino) || 0))
+            })
           }
         }
         items.sort(function(a, b) { return b.size - a.size })
@@ -190,10 +204,20 @@ BarWidget {
     }
   }
 
+  function labelFor(category) {
+    for (var i = 0; i < tabs.length; i++) {
+      if (tabs[i].key === category) return tabs[i].label
+    }
+    return category
+  }
+
   function openConfirmation() {
     if (!canReview || cleaning) return
     cleanError = ""
     cleanMessage = ""
+    reviewItems = currentItems.slice()
+    reviewSize = currentSize
+    reviewCategory = categoryKey
     confirmOpen = true
   }
 
@@ -203,15 +227,29 @@ BarWidget {
 
   function confirmCleanup() {
     if (cleaning) return
-    if (categoryKey === "pacman") {
+    if (reviewCategory === "pacman") {
       confirmOpen = false
       cleanMessage = "Pacman cleanup is report-only in v1. No files were deleted."
       return
     }
+
+    // Trash and cache cleanup receive the reviewed snapshot as
+    // path/size/inode triplets. The backend removes only entries that still
+    // match, so a path added after this list was built is never deleted.
+    var args = ["bash", backendPath, "clean", reviewCategory]
+    if (reviewCategory === "trash" || reviewCategory === "cache") {
+      for (var i = 0; i < reviewItems.length; i++) {
+        var item = reviewItems[i]
+        args.push(String(item.path))
+        args.push(String(Math.max(0, Math.round(Number(item.size) || 0))))
+        args.push(String(Math.max(0, Math.round(Number(item.ino) || 0))))
+      }
+    }
+
     cleaning = true
     cleanError = ""
     cleanMessage = ""
-    cleanProcess.command = ["bash", backendPath, "clean", categoryKey]
+    cleanProcess.command = args
     cleanProcess.running = true
   }
 
@@ -223,6 +261,7 @@ BarWidget {
       return
     }
 
+    var category = reviewCategory !== "" ? reviewCategory : categoryKey
     var freed = 0
     try {
       var parsed = JSON.parse(raw)
@@ -231,15 +270,24 @@ BarWidget {
     }
 
     confirmOpen = false
-    cleanMessage = freed > 0
-      ? "Cleanup complete. Freed " + formatBytes(freed) + "."
-      : "Cleanup complete."
-    if (stderrText !== "") cleanMessage += " Some items could not be removed."
+    if (freed > 0) {
+      cleanMessage = "Cleanup complete. Freed " + formatBytes(freed) + "."
+      if (stderrText !== "") {
+        cleanMessage += " Some reviewed items were skipped or could not be removed."
+      }
+    } else if (stderrText !== "") {
+      cleanMessage = "No reviewed items were removed."
+    } else {
+      cleanMessage = "Cleanup complete."
+    }
 
-    cacheSet(categoryKey, null)
+    reviewItems = []
+    reviewSize = 0
+    reviewCategory = ""
+    cacheSet(category, null)
     currentItems = []
     currentSize = 0
-    startScan(categoryKey)
+    startScan(category)
   }
 
   function formatBytes(bytes) {
@@ -264,6 +312,9 @@ BarWidget {
     cleanMessage = ""
     cleanError = ""
     confirmOpen = false
+    reviewItems = []
+    reviewSize = 0
+    reviewCategory = ""
     showCategory(tabs[activeTab].key)
   }
 
@@ -548,8 +599,8 @@ BarWidget {
             : root.categoryKey === "journal"
               ? "After confirmation, a PolicyKit prompt authorizes journalctl --vacuum-size=50M. The preview is best-effort; journalctl has no true dry-run."
               : root.categoryKey === "trash"
-                ? "Confirmation removes the listed items from the Trash and their .trashinfo records."
-                : "Confirmation removes the listed top-level entries under ~/.cache, except ~/.cache/omarchy and ~/.cache/quickshell."
+                ? "Confirmation removes only the listed Trash entries and their .trashinfo records. Items added later are left alone."
+                : "Confirmation removes only the listed top-level entries under ~/.cache, except ~/.cache/omarchy and ~/.cache/quickshell. Items added later are left alone."
           textFormat: Text.PlainText
           color: root.dim
           font.family: root.family
@@ -596,8 +647,10 @@ BarWidget {
 
             Text {
               width: parent.width
-              text: root.categoryLabel + " · " + root.formatBytes(root.currentSize) + " · "
-                + root.currentItems.length + (root.currentItems.length === 1 ? " item" : " items")
+              text: root.labelFor(root.reviewCategory) + " · "
+                + root.formatBytes(root.reviewSize) + " · "
+                + root.reviewItems.length
+                + (root.reviewItems.length === 1 ? " item" : " items")
               textFormat: Text.PlainText
               color: root.dim
               font.family: root.family
@@ -607,7 +660,7 @@ BarWidget {
 
             Text {
               width: parent.width
-              visible: root.categoryKey === "pacman"
+              visible: root.reviewCategory === "pacman"
               text: "Pacman cleanup is report-only in v1. Confirming will not delete anything."
               textFormat: Text.PlainText
               color: root.danger
@@ -618,7 +671,7 @@ BarWidget {
 
             Text {
               width: parent.width
-              visible: root.categoryKey === "journal"
+              visible: root.reviewCategory === "journal"
               text: "This requests PolicyKit authorization, then runs journalctl --vacuum-size=50M to remove archived journals. Active journals remain in use; cancel or deny the prompt to leave them unchanged."
               textFormat: Text.PlainText
               color: root.danger
@@ -629,8 +682,8 @@ BarWidget {
 
             Text {
               width: parent.width
-              visible: root.categoryKey === "trash"
-              text: "These exact Trash entries and their .trashinfo records will be removed."
+              visible: root.reviewCategory === "trash"
+              text: "Only the exact Trash entries listed below and their .trashinfo records will be removed. Anything added to the Trash after this list was built is left alone."
               textFormat: Text.PlainText
               color: root.danger
               font.family: root.family
@@ -640,8 +693,8 @@ BarWidget {
 
             Text {
               width: parent.width
-              visible: root.categoryKey === "cache"
-              text: "These exact top-level ~/.cache entries will be removed. omarchy and quickshell are never included."
+              visible: root.reviewCategory === "cache"
+              text: "Only the exact top-level ~/.cache entries listed below will be removed. omarchy and quickshell are never included, and anything added after this list was built is left alone."
               textFormat: Text.PlainText
               color: root.danger
               font.family: root.family
@@ -655,7 +708,7 @@ BarWidget {
               height: Math.min(contentHeight, Style.space(220))
               clip: true
               spacing: Style.space(4)
-              model: root.currentItems
+              model: root.reviewItems
               delegate: Item {
                 required property var modelData
 
@@ -720,14 +773,14 @@ BarWidget {
 
               Button {
                 id: confirmButton
-                text: root.categoryKey === "pacman"
+                text: root.reviewCategory === "pacman"
                   ? "Close"
                   : (root.cleaning ? "Cleaning…" : "Confirm cleanup")
-                foreground: root.categoryKey === "pacman" ? root.foreground : root.danger
-                background: root.categoryKey === "pacman"
+                foreground: root.reviewCategory === "pacman" ? root.foreground : root.danger
+                background: root.reviewCategory === "pacman"
                   ? "transparent"
                   : Util.alpha(root.danger, 0.14)
-                bordered: root.categoryKey !== "pacman"
+                bordered: root.reviewCategory !== "pacman"
                 enabled: !root.cleaning
                 onClicked: root.confirmCleanup()
               }
