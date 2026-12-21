@@ -18,12 +18,7 @@ My latest desktop runs on Quickshell. Hover over the reactor to spin the rings, 
 
 </div>
 
-
-
-https://github.com/user-attachments/assets/307daf94-f8f5-4101-8746-a54754336467
-
-
-
+**[Watch the desktop tour · 1:02 · MP4](screenshots/desktop-hud.mp4)** — Desktop HUD, Command Center, screensaver, login, boot and lock screen.
 
 Each HUD component is optional. The [Plymouth guide](hud/plymouth/) includes the update hook and rollback instructions.
 
@@ -55,6 +50,8 @@ Each HUD component is optional. The [Plymouth guide](hud/plymouth/) includes the
 
 Latest desktop gallery · [HUD source](hud/aashutosh-desktop-hud/) · [Component previews](hud/)
 
+The gallery and video use sample system readings and a simplified folder list for privacy.
+
 <div align="center">
 
 <a href="screenshots/">
@@ -71,13 +68,13 @@ Latest desktop gallery · [HUD source](hud/aashutosh-desktop-hud/) · [Component
     </td>
     <td width="50%">
       <a href="screenshots/">
-        <img src="screenshots/vscode.png" alt="VS Code" width="100%" />
+        <img src="screenshots/command-center.png" alt="Command Center" width="100%" />
       </a>
     </td>
   </tr>
   <tr>
     <td><em>Ghostty + Fastfetch + Starship</em></td>
-    <td><em>Editor workflow in VS Code</em></td>
+    <td><em>Reactor Command Center</em></td>
   </tr>
 </table>
 
@@ -85,12 +82,12 @@ Latest desktop gallery · [HUD source](hud/aashutosh-desktop-hud/) · [Component
   <tr>
     <td width="33%">
       <a href="screenshots/">
-        <img src="screenshots/neovim.png" alt="Neovim" width="100%" />
+        <img src="screenshots/vscode.png" alt="VS Code" width="100%" />
       </a>
     </td>
     <td width="33%">
       <a href="screenshots/">
-        <img src="screenshots/yazi.png" alt="Yazi" width="100%" />
+        <img src="screenshots/folio.png" alt="Folio" width="100%" />
       </a>
     </td>
     <td width="33%">
@@ -100,8 +97,8 @@ Latest desktop gallery · [HUD source](hud/aashutosh-desktop-hud/) · [Component
     </td>
   </tr>
   <tr>
-    <td><em>LazyVim</em></td>
-    <td><em>Yazi file manager</em></td>
+    <td><em>VS Code</em></td>
+    <td><em>Folio file manager</em></td>
     <td><em>Idle screensaver</em></td>
   </tr>
 </table>
@@ -117,7 +114,7 @@ Latest desktop gallery · [HUD source](hud/aashutosh-desktop-hud/) · [Component
 | ⚡ **System Info**          | Fastfetch                                    |
 | ⭐ **Prompt**               | Starship                                     |
 | 📝 **Editors**              | Neovim (LazyVim) & VS Code                   |
-| 📂 **File Manager**         | Yazi                                         |
+| 📂 **File Manager**         | Folio                                        |
 | 🐚 **Shell**                | Zsh (fish in foot)                           |
 | 👻 **Terminal**             | Ghostty / Alacritty / Kitty / Foot           |
 | 📊 **Monitor**              | Btop                                         |
@@ -131,7 +128,7 @@ Latest desktop gallery · [HUD source](hud/aashutosh-desktop-hud/) · [Component
 ```
 alacritty · atuin · btop · fastfetch · fish · foot · ghostty · hyprland
 kitty · lazydocker · lazygit · mise · mpv · neovim · omarchy · starship
-tmux · VS Code · yazi · zellij · zsh
+tmux · VS Code · zellij · zsh
 ```
 
 ## 🧩 Personal Omarchy Plugins
@@ -391,7 +388,7 @@ Then **open a new terminal** — the installer makes sure zsh is your login shel
 
 ## 🔁 Updating an Existing Installation
 
-`install.sh` is safe to re-run at any time — that *is* the update mechanism:
+`install.sh` is safe to re-run at any time — that _is_ the update mechanism:
 
 ```bash
 cd ~/dotfiles
@@ -418,17 +415,17 @@ Two companion scripts let you fix problems without reinstalling everything.
 
 Checks, without touching anything:
 
-| Check                                             | Severity |
-| ------------------------------------------------- | -------- |
-| Required packages installed (`zsh`, `starship`, `zoxide`, `atuin`, `yazi`, `mise`, plugins, …) | FAIL if missing |
-| Commands resolvable on `$PATH`                     | FAIL if missing |
-| `/bin/zsh` + `/usr/bin/zsh` exist, zsh listed in `/etc/shells` | FAIL if missing |
-| Login shell is zsh                                 | FAIL otherwise |
-| `~/.local/bin/env` + `env.fish` present            | FAIL if missing |
-| zsh-autosuggestions / zsh-syntax-highlighting plugin files | FAIL if missing |
-| Installed shell configs match the repo             | WARN on drift |
-| Broken symlinks under `~/.config`                  | WARN |
-| `checkpoint` on `$PATH`, checkpoint count, snapper + Limine boot sync | WARN |
+| Check                                                                                           | Severity        |
+| ----------------------------------------------------------------------------------------------- | --------------- |
+| Required packages installed (`zsh`, `starship`, `zoxide`, `atuin`, `folio`, `mise`, plugins, …) | FAIL if missing |
+| Commands resolvable on `$PATH`                                                                  | FAIL if missing |
+| `/bin/zsh` + `/usr/bin/zsh` exist, zsh listed in `/etc/shells`                                  | FAIL if missing |
+| Login shell is zsh                                                                              | FAIL otherwise  |
+| `~/.local/bin/env` + `env.fish` present                                                         | FAIL if missing |
+| zsh-autosuggestions / zsh-syntax-highlighting plugin files                                      | FAIL if missing |
+| Installed shell configs match the repo                                                          | WARN on drift   |
+| Broken symlinks under `~/.config`                                                               | WARN            |
+| `checkpoint` on `$PATH`, checkpoint count, snapper + Limine boot sync                           | WARN            |
 
 Exit code is non-zero when any required component is missing, so you can use it in scripts or CI.
 
@@ -461,13 +458,13 @@ checkpoint undo [<ts>]
 Or press <kbd>Super</kbd>+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>, or use
 **Personal → Checkpoint now** / **Undo last checkpoint** in the Omarchy menu.
 
-Three layers, because one is not enough:
+Config checkpoints leave Folio's personal bookmarks and state alone. The optional `--full` snapshot includes all of `/home`, so keep it private.
 
-| Layer | Covers | Notes |
-| --- | --- | --- |
-| Configs | the ~29 MB this repo owns (`hypr`, `omarchy`, `ghostty`, `zellij`, `tmux`, `btop`, `nvim`, `yazi`, `fish`, `starship.toml`, `~/.local/bin/checkpoint`, toggle flags) | `~/.dotfiles-backup/<ts>/` plus a `checkpoint/<ts>` git tag. No root needed. |
-| System | packages, `/usr`, system config | `omarchy snapshot create` → snapper → **selectable in the Limine boot menu**. Needs a TTY for the sudo prompt. |
-| `/home` | everything in your home directory | `--full` only. Read-only btrfs snapshot in `/.snapshots-home/`; CoW, so effectively free. |
+| Layer   | Covers                                                                                                                                                                | Notes                                                                                                          |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Configs | the ~29 MB this repo owns (`hypr`, `omarchy`, `ghostty`, `zellij`, `tmux`, `btop`, `nvim`, `fish`, `starship.toml`, `~/.local/bin/checkpoint`, toggle flags) | `~/.dotfiles-backup/<ts>/` plus a `checkpoint/<ts>` git tag. No root needed.                                   |
+| System  | packages, `/usr`, system config                                                                                                                                       | `omarchy snapshot create` → snapper → **selectable in the Limine boot menu**. Needs a TTY for the sudo prompt. |
+| `/home` | everything in your home directory                                                                                                                                     | `--full` only. Read-only btrfs snapshot in `/.snapshots-home/`; CoW, so effectively free.                      |
 
 `undo` restores the config layer with `rsync --delete` (files added after the
 checkpoint are removed too), reloads Hyprland, restarts the shell, and fails
@@ -489,11 +486,13 @@ and `~/.config/hypr/shaders/cyberdeck.glsl` applied (scanlines + vignette, one
 texture fetch, no `time` uniform). Off: `hyprctl reload` restores gaps, borders
 and dimming from the config, and the bar/DND flags return to whatever they were.
 
-| Key | Does |
-| --- | --- |
-| <kbd>Super</kbd>+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> | Cyberdeck on/off |
-| <kbd>Super</kbd>+<kbd>Ctrl</kbd>+<kbd>G</kbd> | btop HUD (`special:sysmon`) |
-| <kbd>Super</kbd>+<kbd>Ctrl</kbd>+<kbd>Y</kbd> | yazi HUD (`special:files`) |
+| Key                                                            | Does                        |
+| -------------------------------------------------------------- | --------------------------- |
+| <kbd>Super</kbd>+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> | Cyberdeck on/off            |
+| <kbd>Super</kbd>+<kbd>Ctrl</kbd>+<kbd>G</kbd>                  | btop HUD (`special:sysmon`) |
+| <kbd>Super</kbd>+<kbd>Ctrl</kbd>+<kbd>Y</kbd>                  | Folio HUD (`special:files`) |
+
+In Zsh, `y` opens the current directory in Folio, and `y PATH` opens the specified location. Your shell stays in its original directory.
 
 The two HUDs are floating scratchpads on their own special workspaces: nothing
 runs until the key is pressed, an already-running HUD is toggled rather than
@@ -541,11 +540,11 @@ The last line of `.zshrc` sources `~/.local/share/../bin/env` (= `~/.local/bin/e
 2. **Installs missing official packages** — ensures everything in [`packages/pacman.txt`](packages/pacman.txt) is present, using Omarchy's `omarchy-pkg-add` helper when available (falling back to `pacman -S --needed`). This **does not perform a full system upgrade** — on Omarchy, system upgrades belong to `omarchy update`, which the installer never bypasses.
 3. **Installs AUR packages** — if `yay` is present, installs everything in [`packages/aur.txt`](packages/aur.txt) non-interactively (`--answerclean None --answerdiff None`). Skips gracefully if `yay` isn't found.
 4. **Creates a timestamped backup** at `~/.dotfiles-backup/<YYYY><MM><DD>-<HHMMSS>/` — see [Backups & Rollback](#-backups--rollback) below.
-5. **Backs up and replaces each config** — for every tool in the list (`alacritty`, `atuin`, `btop`, `fastfetch`, `fish`, `foot`, `ghostty`, `hypr`, `kitty`, `lazydocker`, `lazygit`, `mise`, `mpv`, `nvim`, `omarchy`, `tmux`, `yazi`, `zellij`):
+5. **Backs up and replaces each config** — for every tool in the list (`alacritty`, `atuin`, `btop`, `fastfetch`, `fish`, `foot`, `ghostty`, `hypr`, `kitty`, `lazydocker`, `lazygit`, `mise`, `mpv`, `nvim`, `omarchy`, `tmux`, `zellij`):
    - if a matching config exists in this repo, each file in your current `~/.config/<tool>` is backed up individually, then replaced in-place (safe to run while a desktop session is live — the directory is never deleted).
 6. **Installs starship** at `~/.config/starship.toml`, the **wallhaven theme background** into `~/.config/omarchy/themes/wallhaven/`, and the custom **About screen launcher** to `~/.local/bin/omarchy-launch-about`.
 7. **Backs up and replaces dotfiles** — `~/.zshrc` and `~/.XCompose` get the same backup-then-overwrite treatment.
-8. **Sets up the shell environment (Stage 4)** — makes sure copying `.zshrc` actually results in a *usable* shell:
+8. **Sets up the shell environment (Stage 4)** — makes sure copying `.zshrc` actually results in a _usable_ shell:
    - adds zsh to `/etc/shells` if missing,
    - sets your login shell to zsh **only if it isn't already** (never re-runs `chsh` unnecessarily; prints a clear message when it changes and reminds you that a new login session is needed),
    - recreates `~/.local/bin/env` + `env.fish` if they're missing (uv-installer template — see [About `~/.local/bin/env`](#about-localbinenv)),
@@ -608,7 +607,6 @@ In short: `bootstrap.sh` gets a bare Arch install to the point where `install.sh
 ├── starship/
 ├── tmux/
 ├── wallpapers/
-├── yazi/
 └── zellij/
 ```
 

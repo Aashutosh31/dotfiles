@@ -77,7 +77,7 @@ done
 # Commands resolvable
 # ---------------------------------------------------------------
 header "Commands"
-for c in zsh starship zoxide atuin yazi mise eza bat fd fzf git; do
+for c in zsh starship zoxide atuin folio mise eza bat fd fzf git; do
     if p="$(command -v "$c" 2>/dev/null)" && [ -x "$p" ]; then
         ok "$c -> $p"
     else

@@ -8,7 +8,7 @@
 #      config stays the source of truth — this never leaves stale overrides
 #      behind), plus the bar and notification flags exactly as they were.
 #
-# The two HUD scratchpads (btop on Super+Ctrl+G, yazi on Super+Ctrl+Y) are
+# The two HUD scratchpads (btop on Super+Ctrl+G, folio on Super+Ctrl+Y) are
 # separate: they drop over the workspace and cost nothing while closed.
 #
 # Usage:

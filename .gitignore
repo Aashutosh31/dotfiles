@@ -40,6 +40,9 @@ config.backup.*
 # GitHub CLI
 .config/gh/hosts.yml
 
+# Folio bookmarks and local browsing state
+**/.config/folio/
+
 # SSH
 .ssh/
 

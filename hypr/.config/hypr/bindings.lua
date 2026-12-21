@@ -154,10 +154,8 @@ o.bind("SUPER + CTRL + SHIFT + D",
   "Cyberdeck mode",
   "cyberdeck toggle")
 
--- HUD scratchpads. The window rule pins these terminals to their own special
--- workspace, so the spawn works without relying on process tracking (Omarchy
--- turns off misc.initial_workspace_tracking) and a HUD that is already running
--- comes back instantly instead of being launched twice.
+-- The btop TUI has a dedicated app ID. Folio is also the regular file
+-- manager, so only the shortcut launch targets the files workspace.
 --
 -- Omarchy floats every org.omarchy.* TUI and sizes it to 875x600 through the
 -- `floating-window` tag. That is the right default for a terminal popup and the
@@ -172,13 +170,14 @@ o.window("^(org\\.omarchy\\.btop)$", {
   workspace = "special:sysmon",
 })
 
-o.window("^(org\\.omarchy\\.yazi)$", {
+-- o.window also registers floating classes globally, ignoring workspace.
+hl.window_rule({
+  match = { class = "^(folio)$", workspace = "special:files" },
   tag = "-floating-window",
   float = true,
   center = true,
   size = { 1000, 700 },
   opacity = "0.94 0.9",
-  workspace = "special:files",
 })
 
 -- Open the HUD, and seed it on first use (or after its app was quit). The
@@ -195,7 +194,7 @@ local function hud_toggle(name, launch)
     if opening then
       local windows = hl.get_workspace_windows(ws)
       if not windows or #windows == 0 then
-        hl.exec_cmd(launch)
+        hl.exec_cmd(launch, { workspace = ws .. " silent" })
       end
     end
   end
@@ -207,7 +206,7 @@ o.bind("SUPER + CTRL + G",
 
 o.bind("SUPER + CTRL + Y",
   "File manager HUD",
-  hud_toggle("files", "omarchy-launch-tui yazi"))
+  hud_toggle("files", "folio"))
 
 -- Dictation keys from before Alt + Space and Right Alt became the defaults.
 -- Remove these lines to give the keys back to applications.

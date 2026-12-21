@@ -24,7 +24,7 @@ REQUIRED_PKGS=(
     starship        # prompt (eval "$(starship init zsh)")
     zoxide          # navigation (eval "$(zoxide init zsh)", alias cd=z)
     atuin           # history search (eval "$(atuin init zsh)")
-    yazi            # file manager (y() wrapper)
+    folio           # file manager (y() wrapper)
     mise            # managed tool environment via shims PATH
     eza             # ls/ll/la/lt aliases
     bat             # cat alias

@@ -34,12 +34,11 @@ eval "$(starship init zsh)"
 eval "$(zoxide init zsh)"
 
 function y() {
-    local tmp="$(mktemp)"
-    yazi "$@" --cwd-file="$tmp"
-    if cwd="$(cat "$tmp")" && [[ -n "$cwd" ]]; then
-        cd "$cwd"
+    if (( $# == 0 )); then
+        folio "$PWD"
+    else
+        folio "$@"
     fi
-    rm -f "$tmp"
 }
 
 # ----------------------------

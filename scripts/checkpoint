@@ -29,13 +29,14 @@
 #   CHECKPOINT_KEEP   how many config snapshots prune keeps (default: 15)
 
 set -euo pipefail
+umask 077
 
 ROOT="${CHECKPOINT_ROOT:-$HOME/.dotfiles-backup}"
 KEEP="${CHECKPOINT_KEEP:-15}"
 HOME_SNAP_ROOT="/.snapshots-home"
 
-# Everything this repo touches that the desktop reads at runtime. Deliberately
-# explicit: ~/.config is 8.7 GB of browser and editor profiles we must not copy.
+# Only configs managed by this repo. Folio's personal bookmarks and state
+# must stay outside both config snapshots and destructive undo operations.
 SCOPE=(
   .config/hypr
   .config/omarchy
@@ -44,7 +45,6 @@ SCOPE=(
   .config/tmux
   .config/btop
   .config/nvim
-  .config/yazi
   .config/fish
   .config/starship.toml
   .local/bin/checkpoint
