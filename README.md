@@ -22,8 +22,6 @@ My latest desktop runs on Quickshell. Hover over the reactor to spin the rings, 
 
 https://github.com/user-attachments/assets/307daf94-f8f5-4101-8746-a54754336467
 
-[Download the version with sample system readings (MP4)](screenshots/desktop-hud.mp4)
-
 Each HUD component is optional. The [Plymouth guide](hud/plymouth/) includes the update hook and rollback instructions.
 
 ---

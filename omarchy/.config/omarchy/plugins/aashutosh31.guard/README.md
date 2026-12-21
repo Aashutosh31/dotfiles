@@ -76,7 +76,7 @@ The preview images show the UI with fabricated sample values, not a live
 machine capture. They contain no real process IDs, host addresses, usernames,
 or hardware readings.
 
-![Omarchy Guard Agents tab with sample data](screenshots/guard-agents.png)
+![Omarchy Guard Agents tab with sample data](preview.png)
 
 ![Omarchy Guard Flight Recorder with sample data](screenshots/guard-recorder.png)
 
@@ -89,8 +89,5 @@ bash -n scripts/guard-kill.sh
 omarchy plugin validate .
 ```
 
-## Preview image
-
-`preview.png` is a generic placeholder. Replace it with a real UI capture before
-publishing, and sanitize the screenshot first: blur or remove usernames, local
-IP addresses, terminal history, process names, and other machine-specific data.
+Use sample data for new previews. Remove usernames, local IP addresses,
+terminal history, process names and other machine-specific data before publishing.
