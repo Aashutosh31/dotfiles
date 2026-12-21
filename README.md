@@ -17,6 +17,17 @@
 [![Shell](https://img.shields.io/badge/Shell-Zsh-89E051?style=for-the-badge&logo=gnu-bash&logoColor=white)](https://www.zsh.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
 
+### Reactor HUD
+
+[![Command Center with sample readings](hud/previews/center.webp)](hud/)
+
+**[Boot & shutdown theme + update hook](hud/plymouth/)** · **[Bar, menu, Command Center & Ghostty](hud/)**
+
+<img src="hud/previews/unlock.webp" alt="Plymouth disk unlock" width="49%" />
+<img src="hud/previews/shutdown.webp" alt="Shutdown splash" width="49%" />
+
+You can use the splash on its own. The [Plymouth guide](hud/plymouth/) covers compatibility, custom artwork, and rollback. All HUD components are opt-in and separate from the main installer.
+
 <div align="center">
 
 ### ▶️ Live Demo
@@ -50,6 +61,7 @@
 
 ## `$ cat table_of_contents.txt`
 
+- [Reactor HUD](hud/) · [Plymouth](hud/plymouth/)
 - [Screenshots](#-screenshots)
 - [Features](#-features)
 - [Included Configurations](#-included-configurations)
@@ -606,6 +618,7 @@ In short: `bootstrap.sh` gets a bare Arch install to the point where `install.sh
 ├── fish/
 ├── foot/
 ├── ghostty/
+├── hud/           # optional reactor artwork, Plymouth, shell plugins and Ghostty
 ├── home/          # ~/.zshrc, ~/.XCompose
 ├── hypr/          # Hyprland Lua config (Quattro)
 ├── kitty/

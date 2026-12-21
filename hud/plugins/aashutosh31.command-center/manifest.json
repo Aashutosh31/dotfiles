@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "aashutosh31.command-center",
+  "name": "Aashutosh Command Center",
+  "author": "aashutosh31",
+  "version": "1.0.0",
+  "description": "Reactor launcher for the Aashutosh Command Center",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Command Center",
+    "description": "Toggle the Command Center",
+    "category": "System",
+    "defaultSection": "right",
+    "allowMultiple": false
+  }
+}

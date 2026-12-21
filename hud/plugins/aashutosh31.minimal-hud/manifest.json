@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "aashutosh31.minimal-hud",
+  "name": "Aashutosh · Minimal HUD",
+  "version": "1.0.0",
+  "author": "Aashutosh / Omarchy",
+  "description": "Minimal HUD with live workspace, clock, media and status widgets",
+  "kinds": [
+    "bar"
+  ],
+  "entryPoints": {
+    "bar": "Bar.qml"
+  },
+  "omarchy": {
+    "clonedFrom": "omarchy.bar"
+  }
+}

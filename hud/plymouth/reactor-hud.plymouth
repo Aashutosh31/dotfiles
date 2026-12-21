@@ -1,0 +1,11 @@
+[Plymouth Theme]
+Name=Reactor HUD
+Description=Indigo reactor with the Omarchy Plymouth unlock prompt
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/reactor-hud
+ScriptFile=/usr/share/plymouth/themes/reactor-hud/omarchy.script
+ConsoleLogBackgroundColor=0x0b0924
+MonospaceFont=Cantarell 11
+Font=Cantarell 11

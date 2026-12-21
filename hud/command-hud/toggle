@@ -1,0 +1,5 @@
+#!/bin/bash
+set -eu
+dir="$HOME/.local/share/command-hud/center"
+if qs ipc -p "$dir" call hud dismiss >/dev/null 2>&1; then exit 0; fi
+exec env QT_QUICK_BACKEND=software qs -n -p "$dir"

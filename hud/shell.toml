@@ -1,0 +1,82 @@
+# ~/.config/omarchy/shell.toml
+# Machine-level override — merged over your active Omarchy theme.
+# Watched live: edits re-flow the shell instantly, no restart needed.
+# AASHUTOSH HUD: indigo surfaces, violet controls and cyan focus marks.
+
+[font]
+base-size = 14
+
+[spacing]
+scale           = 1.1     # denser or roomier controls, panels, popups
+scale-with-font = true    # base-size keeps pulling spacing along with it
+
+[controls]
+# Idle chrome — quiet, no border until something happens
+normal-color        = "#bd90ff"
+normal-fill-alpha   = 0.08
+normal-border       = "accent"
+normal-border-width = 0
+normal-border-alpha = 0.0
+
+# Hover / keyboard cursor
+hover-cursor-color        = "#b98eff"
+hover-cursor-fill-alpha   = 0.13
+hover-cursor-border       = "rgba(9c7becee) rgba(78e5ffee) 135deg"
+hover-cursor-border-width = 1
+hover-cursor-border-alpha = 0.85
+
+# Keyboard focus
+focus-color        = "#78e5ff"
+focus-fill-alpha   = 0.10
+focus-border       = "rgba(78e5ffff) rgba(b78cffef) 45deg"
+focus-border-width = 1
+focus-border-alpha = 0.9
+
+# Selected items
+selected-color        = "#bd90ff"
+selected-fill-alpha   = 0.16
+selected-border       = "rgba(9274dfff) rgba(c9a5ffff) 135deg"
+selected-border-width = 1
+selected-border-alpha = 0.9
+
+# Momentary feedback
+pressed-fill-alpha   = 0.20
+selection-color      = "#af82ff"
+selection-fill-alpha = 0.25
+
+[bar]
+size-horizontal = 30      # top/bottom bar height
+size-vertical   = 30      # left/right bar width, if you ever flip orientation
+scale-with-font = true
+
+[popups]
+background       = "#100d29"
+background-alpha = 0.985
+text             = "#e2daf6"
+border           = "rgba(9677caff) rgba(695990ff) rgba(719ec1ff) 135deg"
+border-alpha     = 0.95
+border-width     = 1
+
+# The dock's wide Apps grid, clipboard and emoji picker share these roles.
+[menu]
+background                = "#100d29"
+background-alpha          = 0.99
+text                      = "#e2daf6"
+border                    = "rgba(78e5ffff) rgba(9274dfff) rgba(5b4a87ff) rgba(9274dfff) rgba(78e5ffff) 135deg"
+border-alpha              = 0.95
+border-width              = 1
+scrim                     = "#060419"
+scrim-alpha               = 0.28
+selected-background       = "#352658"
+selected-background-alpha = 1.0
+selected-text             = "#78e5ff"
+selected-border           = "#8465b8"
+selected-border-alpha     = 1.0
+selected-border-width     = 1
+
+[tooltip]
+background       = "#15112e"
+background-alpha = 0.98
+text             = "#e2daf6"
+border           = "#8569ae"
+border-alpha     = 0.95

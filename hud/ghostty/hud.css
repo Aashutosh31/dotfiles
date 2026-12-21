@@ -1,0 +1,15 @@
+window.background headerbar, window.background tabbar {
+  background: #100d29;
+  color: #e2daf6;
+  box-shadow: inset 0 -1px #43365f;
+}
+tabbar tab {
+  color: #b3a5d1;
+  background: transparent;
+}
+tabbar tab:hover { background: #211939; }
+tabbar tab:checked {
+  background: #2b2046;
+  color: #f4eaff;
+  box-shadow: inset 0 -2px #78e5ff;
+}

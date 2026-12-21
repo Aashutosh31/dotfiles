@@ -1,0 +1,68 @@
+# ==========================================================
+#        Aashutosh Developer Cockpit
+# ==========================================================
+#
+# One line, on purpose. On a 15" 1080p panel every extra prompt row is a
+# row of code you cannot see. Language versions render inline instead of
+# on their own line, and add_newline is off: no blank line above the prompt.
+
+add_newline = false
+
+palette = "hud"
+
+format = '$directory$git_branch$git_status$nodejs$python$rust$docker_context$cmd_duration$character'
+
+[palettes.hud]
+fg      = "#e2daf6"
+blue    = "#78e5ff"
+cyan    = "#78e5ff"
+green   = "#53dbb6"
+orange  = "#ff9e64"
+purple  = "#c490ff"
+red     = "#ff7098"
+yellow  = "#ffc875"
+grey    = "#a99bc7"
+
+[directory]
+style = "blue bold"
+format = "[󰉋 $path]($style)"
+truncation_length = 3
+truncate_to_repo = false
+home_symbol = "~"
+
+[git_branch]
+symbol = "󰘬 "
+style = "purple bold"
+format = " [$symbol$branch]($style)"
+
+[git_status]
+style = "yellow bold"
+
+[nodejs]
+symbol = " "
+style = "green bold"
+format = "[$symbol($version )]($style)"
+
+[python]
+symbol = "🐍 "
+style = "yellow bold"
+format = "[$symbol${pyenv_prefix}(${version})]($style)"
+
+[rust]
+symbol = "🦀 "
+style = "orange bold"
+format = "[$symbol($version)]($style)"
+
+[docker_context]
+symbol = "🐳 "
+style = "cyan bold"
+format = "[$symbol$context]($style)"
+
+[cmd_duration]
+min_time = 2000
+style = "grey"
+format = " took [$duration]($style)"
+
+[character]
+success_symbol = "[❯](purple bold)"
+error_symbol = "[❯](red bold)"
