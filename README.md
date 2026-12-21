@@ -18,7 +18,11 @@ My latest desktop runs on Quickshell. Hover over the reactor to spin the rings, 
 
 </div>
 
-**[Watch the desktop tour · 1:02 · MP4](screenshots/desktop-hud.mp4)** — Desktop HUD, Command Center, screensaver, login, boot and lock screen.
+### Desktop tour · 1:02
+
+https://github.com/user-attachments/assets/307daf94-f8f5-4101-8746-a54754336467
+
+[Download the version with sample system readings (MP4)](screenshots/desktop-hud.mp4)
 
 Each HUD component is optional. The [Plymouth guide](hud/plymouth/) includes the update hook and rollback instructions.
 
@@ -50,7 +54,7 @@ Each HUD component is optional. The [Plymouth guide](hud/plymouth/) includes the
 
 Latest desktop gallery · [HUD source](hud/aashutosh-desktop-hud/) · [Component previews](hud/)
 
-The gallery and video use sample system readings and a simplified folder list for privacy.
+The screenshots below use sample system readings and a simplified folder list for privacy.
 
 <div align="center">
 
