@@ -1,13 +1,6 @@
 <div align="center">
 
-```
- █████╗  █████╗ ███████╗██╗  ██╗██╗   ██╗████████╗ ██████╗ ███████╗██╗  ██╗
-██╔══██╗██╔══██╗██╔════╝██║  ██║██║   ██║╚══██╔══╝██╔═══██╗██╔════╝██║  ██║
-███████║███████║███████╗███████║██║   ██║   ██║   ██║   ██║███████╗███████║
-██╔══██║██╔══██║╚════██║██╔══██║██║   ██║   ██║   ██║   ██║╚════██║██╔══██║
-██║  ██║██║  ██║███████║██║  ██║╚██████╔╝   ██║   ╚██████╔╝███████║██║  ██║
-╚═╝  ╚═╝╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝ ╚═════╝    ╚═╝    ╚═════╝ ╚══════╝╚═╝  ╚═╝
-```
+<img src="hud/aashutosh.svg" width="100%" alt="AASHUTOSH — Reactor HUD" />
 
 **Arch Linux · Omarchy · Hyprland — my daily driver, versioned.**
 
@@ -17,23 +10,24 @@
 [![Shell](https://img.shields.io/badge/Shell-Zsh-89E051?style=for-the-badge&logo=gnu-bash&logoColor=white)](https://www.zsh.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
 
-### Reactor HUD
+### AASHUTOSH Desktop HUD
 
-<a href="hud/"><img src="hud/previews/reactor-hud.gif" alt="Reactor HUD preview: Command Center, menu and bar, Ghostty, disk unlock and shutdown" width="100%" /></a>
+My latest desktop runs on Quickshell. Hover over the reactor to spin the rings, search for apps and files, or control your music right from the wallpaper. Open a window and the HUD steps out of the way.
 
-<sub>Looping preview with sample readings · <a href="hud/">Browse still images and setup instructions</a></sub>
-
-**[Boot & shutdown theme + update hook](hud/plymouth/)** · **[Bar, menu, Command Center & Ghostty](hud/)**
-
-You can use the splash on its own. The [Plymouth guide](hud/plymouth/) covers compatibility, custom artwork, and rollback. All HUD components are opt-in and separate from the main installer.
+**[Desktop HUD · source & setup](hud/aashutosh-desktop-hud/)** · **[Bar, menu, Command Center & Ghostty](hud/)** · **[Boot & shutdown](hud/plymouth/)**
 
 </div>
+
+<!-- VIDEO: Drop the reviewed MP4 on the blank line below in GitHub's README editor. Leave its attachment URL on its own line. -->
+
+
+Each HUD component is optional. The [Plymouth guide](hud/plymouth/) includes the update hook and rollback instructions.
 
 ---
 
 ## `$ cat table_of_contents.txt`
 
-- [Reactor HUD](hud/) · [Plymouth](hud/plymouth/)
+- [AASHUTOSH Desktop HUD](hud/aashutosh-desktop-hud/) · [Reactor HUD](hud/) · [Plymouth](hud/plymouth/)
 - [Screenshots](#-screenshots)
 - [Features](#-features)
 - [Included Configurations](#-included-configurations)
@@ -55,14 +49,14 @@ You can use the splash on its own. The [Plymouth guide](hud/plymouth/) covers co
 
 ## 📸 Screenshots
 
-These screenshots show the earlier desktop. See the [Reactor HUD gallery](hud/) for the current design.
+Latest desktop gallery · [HUD source](hud/aashutosh-desktop-hud/) · [Component previews](hud/)
 
 <div align="center">
 
 <a href="screenshots/">
   <img src="screenshots/desktop.png" alt="Desktop" width="100%" />
 </a>
-<p><em>Hero shot: Hyprland + Omarchy shell + wallhaven</em></p>
+<p><em>AASHUTOSH Desktop HUD · Hyprland + Omarchy</em></p>
 
 <table>
   <tr>
@@ -592,7 +586,7 @@ In short: `bootstrap.sh` gets a bare Arch install to the point where `install.sh
 ├── fish/
 ├── foot/
 ├── ghostty/
-├── hud/           # optional reactor artwork, Plymouth, shell plugins and Ghostty
+├── hud/           # AASHUTOSH Desktop HUD, Plymouth, shell plugins and Ghostty
 ├── home/          # ~/.zshrc, ~/.XCompose
 ├── hypr/          # Hyprland Lua config (Quattro)
 ├── kitty/

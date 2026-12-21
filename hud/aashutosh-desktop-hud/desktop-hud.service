@@ -1,0 +1,15 @@
+[Unit]
+Description=Aashutosh desktop HUD
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+
+[Service]
+Environment=QT_QUICK_BACKEND=software
+Environment=QT_QPA_PLATFORM=wayland
+ExecStart=/usr/bin/qs -n -p %h/.local/share/desktop-hud/ui
+Restart=on-failure
+RestartSec=4
+Nice=5
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,6 +1,8 @@
 # Reactor HUD
 
-[Plymouth splash and update hook](plymouth/) · [Desktop](#desktop) · [Ghostty](#ghostty) · [Design previews](#design-previews)
+[AASHUTOSH Desktop HUD](aashutosh-desktop-hud/) · [Plymouth splash and update hook](plymouth/) · [Desktop](#desktop) · [Ghostty](#ghostty) · [Design previews](#design-previews)
+
+The [interactive wallpaper layer](aashutosh-desktop-hud/) adds the reactor, search, shortcuts, system meters and media controls to empty workspaces. It runs independently of the bar and the Command Center shown below.
 
 ![Command Center with sample readings](previews/center.webp)
 

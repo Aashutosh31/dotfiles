@@ -1,0 +1,34 @@
+#!/bin/bash
+# One sleeping sampler per visible desktop. No work on occupied workspaces.
+shopt -s nullglob
+export LC_ALL=C
+for hw in /sys/class/hwmon/hwmon*; do
+  case $(<"$hw/name") in coretemp|k10temp) sensor=$hw/temp1_input; break;; esac
+done
+cells=(/sys/class/power_supply/BAT*/capacity)
+sample() {
+  read -r _ u n s idle wait irq soft steal _ </proc/stat
+  total=$((u+n+s+idle+wait+irq+soft+steal))
+  free=$((idle+wait))
+}
+sample
+sleep .25
+while :; do
+  before=$total
+  unused=$free
+  sample
+  cpu=$((100-100*(free-unused)/(total-before+1)))
+  while read -r key value _; do
+    case $key in MemTotal:) mem=$value;; MemAvailable:) avail=$value; break;; esac
+  done </proc/meminfo
+  ram=$((100-100*avail/mem))
+  if (( cycle++ % 12 == 0 )); then
+    disk=$(df --output=pcent / | tail -1)
+    disk=${disk//[!0-9]/}
+  fi
+  temp=-1; battery=-1
+  if [[ -r $sensor ]]; then temp=$(( $(<"$sensor") / 1000 )); fi
+  if [[ -r ${cells[0]} ]]; then battery=$(<"${cells[0]}"); fi
+  printf '[%d,%d,%d,%d,%d]\n' "$cpu" "$ram" "${disk:--1}" "$battery" "$temp"
+  sleep 5
+done

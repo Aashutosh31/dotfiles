@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 290" width="1200" height="290" role="img" aria-labelledby="title">
+  <title id="title">AASHUTOSH — Reactor HUD</title>
+  <style>
+    @keyframes orbit { to { transform:rotate(360deg) } }
+    @keyframes scan { 0% { transform:translateX(-250px) } 65%,100% { transform:translateX(1300px) } }
+    @keyframes flow { to { stroke-dashoffset:-120 } }
+    @keyframes pulse { 50% { opacity:.35 } }
+    .outer { animation:orbit 36s linear infinite }
+    .inner { animation:orbit 19s linear infinite reverse }
+    .scan { animation:scan 5s ease-in-out infinite; transform:translateX(-250px) }
+    .signal { animation:flow 3s linear infinite }
+    .pulse { animation:pulse 2s ease-in-out infinite }
+    @media (prefers-reduced-motion:reduce) { * { animation:none !important } }
+  </style>
+  <defs>
+    <radialGradient id="sky">
+      <stop stop-color="#2d1858"/><stop offset=".68" stop-color="#110d2c"/><stop offset="1" stop-color="#09081c"/>
+    </radialGradient>
+    <linearGradient id="ink" x2="0" y2="1">
+      <stop stop-color="#edffff"/><stop offset=".38" stop-color="#78e5ff"/><stop offset=".62" stop-color="#a9c2ff"/><stop offset="1" stop-color="#c490ff"/>
+    </linearGradient>
+    <linearGradient id="beam">
+      <stop stop-color="white" stop-opacity="0"/><stop offset=".72" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M0 0H28V28" fill="none" stroke="#9785dd" stroke-opacity=".12"/>
+    </pattern>
+    <pattern id="lines" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path d="M0 0H4" stroke="#080820" stroke-width="1.4"/>
+    </pattern>
+    <path id="frame" d="M24 0H1176L1200 24V266L1176 290H24L0 266V24Z"/>
+    <path id="rail" d="M27 68V41L43 25H103M27 222V249L43 265H103M55 145H129L157 117H196M129 145L157 173H196"/>
+    <path id="wave" d="M0 0h53l6-6 6 12 6-21 6 30 6-18 6 3h42l6-5 6 10 6-5h63"/>
+    <clipPath id="letters">
+      <path transform="translate(222 110)" d="
+        M0 70L30 0H43L74 70H59L53 56H24L29 44H48L37 17L14 70Z
+        M85 70L115 0H128L159 70H144L138 56H109L114 44H133L122 17L99 70Z
+        M170 70V57H226V41H181L170 30V11L181 0H239V13H184V28H229L240 39V59L229 70Z
+        M256 0H270V28H311V0H325V70H311V41H270V70H256Z
+        M341 0H355V57H396V0H410V59L399 70H352L341 59Z
+        M426 0H496V13H468V70H454V13H426Z
+        M522 0H570L581 11V59L570 70H522L511 59V11Z M525 13V57H567V13Z
+        M597 70V57H653V41H608L597 30V11L608 0H666V13H611V28H656L667 39V59L656 70Z
+        M683 0H697V28H738V0H752V70H738V41H697V70H683Z"/>
+    </clipPath>
+  </defs>
+  <use xlink:href="#frame" fill="url(#sky)"/>
+  <use xlink:href="#frame" fill="url(#grid)"/>
+  <g fill="none" stroke="#78e5ff">
+    <use xlink:href="#rail"/><use xlink:href="#rail" transform="translate(1200 0) scale(-1 1)"/>
+    <g transform="translate(600 145)">
+      <circle r="134" stroke="#625190" stroke-dasharray="1 6" stroke-width="5"/>
+      <circle class="outer" r="125" stroke-width="2" stroke-dasharray="61 9 5 12 92 17.35"/>
+      <circle r="112" stroke="#946ada" stroke-opacity=".65"/>
+      <circle class="inner" r="102" stroke="#bc8bff" stroke-width="5" stroke-dasharray="76 9 5 7 46 17.22"/>
+      <circle r="89" stroke-dasharray="1 4" stroke-width="7" opacity=".55"/>
+      <path class="pulse" d="M-18-55L0-85L18-55H10L0-72L-10-55Z" fill="#cef8ff" stroke="none"/>
+    </g>
+    <g stroke="#7c64ae">
+      <use xlink:href="#wave" x="233" y="71"/><use xlink:href="#wave" x="233" y="219"/>
+      <use xlink:href="#wave" transform="translate(967 71) scale(-1 1)"/><use xlink:href="#wave" transform="translate(967 219) scale(-1 1)"/>
+    </g>
+    <g class="signal" stroke-dasharray="22 98" stroke-width="2">
+      <use xlink:href="#wave" x="233" y="71"/><use xlink:href="#wave" transform="translate(967 219) scale(-1 1)"/>
+    </g>
+    <path d="M172 94H1028M172 196H1028" stroke="#655298"/>
+  </g>
+  <path fill="#0d0a23" d="M172 95H1028L1050 145L1028 195H172L150 145Z"/>
+  <g clip-path="url(#letters)">
+    <rect x="220" y="110" width="760" height="70" fill="url(#ink)"/>
+    <rect class="scan" y="108" width="200" height="74" fill="url(#beam)"/>
+    <rect x="220" y="110" width="760" height="70" fill="url(#lines)" opacity=".49"/>
+  </g>
+  <g fill="#78e5ff" class="pulse">
+    <circle cx="129" cy="145" r="4"/><circle cx="1071" cy="145" r="4"/>
+    <path d="M168 136L179 145L168 154ZM1032 136L1021 145L1032 154Z"/>
+  </g>
+  <rect x="527" y="202" width="146" height="22" rx="6" fill="#100c29"/>
+  <text x="602" y="218" text-anchor="middle" font-family="monospace" font-size="12" letter-spacing="4" fill="#dbcbff">REACTOR HUD</text>
+</svg>
