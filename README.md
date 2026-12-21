@@ -18,7 +18,11 @@ My latest desktop runs on Quickshell. Hover over the reactor to spin the rings, 
 
 </div>
 
-<!-- VIDEO: Drop the reviewed MP4 on the blank line below in GitHub's README editor. Leave its attachment URL on its own line. -->
+
+
+https://github.com/user-attachments/assets/307daf94-f8f5-4101-8746-a54754336467
+
+
 
 
 Each HUD component is optional. The [Plymouth guide](hud/plymouth/) includes the update hook and rollback instructions.
