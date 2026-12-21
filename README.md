@@ -19,42 +19,14 @@
 
 ### Reactor HUD
 
-[![Command Center with sample readings](hud/previews/center.webp)](hud/)
+<a href="hud/"><img src="hud/previews/reactor-hud.gif" alt="Reactor HUD preview: Command Center, menu and bar, Ghostty, disk unlock and shutdown" width="100%" /></a>
+
+<sub>Looping preview with sample readings · <a href="hud/">Browse still images and setup instructions</a></sub>
 
 **[Boot & shutdown theme + update hook](hud/plymouth/)** · **[Bar, menu, Command Center & Ghostty](hud/)**
 
-<img src="hud/previews/unlock.webp" alt="Plymouth disk unlock" width="49%" />
-<img src="hud/previews/shutdown.webp" alt="Shutdown splash" width="49%" />
-
 You can use the splash on its own. The [Plymouth guide](hud/plymouth/) covers compatibility, custom artwork, and rollback. All HUD components are opt-in and separate from the main installer.
 
-<div align="center">
-
-### ▶️ Live Demo
-
-<table>
-  <tr>
-    <td align="center">
-      <sub><code>● ● ●&nbsp;&nbsp;&nbsp;~/dotfiles — demo.mp4&nbsp;&nbsp;&nbsp;Arch · Omarchy · Hyprland</code></sub>
-    </td>
-  </tr>
-  <tr>
-    <td>
-      <video
-        src="https://github.com/user-attachments/assets/2ae792d6-6082-422c-908a-0dabd816380d"
-        width="100%"
-        controls
-        muted
-        loop
-        playsinline>
-      </video>
-    </td>
-  </tr>
-</table>
-
-<sub><em>Hyprland · Omarchy shell · wallhaven · Aether theming</em></sub>
-
-</div>
 </div>
 
 ---
@@ -82,6 +54,8 @@ You can use the splash on its own. The [Plymouth guide](hud/plymouth/) covers co
 ---
 
 ## 📸 Screenshots
+
+These screenshots show the earlier desktop. See the [Reactor HUD gallery](hud/) for the current design.
 
 <div align="center">
 
